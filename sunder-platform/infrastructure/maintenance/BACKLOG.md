@@ -38,21 +38,59 @@ Dependencies:
 
 - Bootstrap accepted.
 - Local Docker engine verified.
-- Existing authorization fixture inspected.
+
+#### AE-B00-02A — Reusable fixture infrastructure
 
 Deliverables:
 
-- Registered isolated PostgreSQL validation suite.
-- Explicit local Docker context verification.
-- Disposable fixture lifecycle management.
-- Positive authorization regression coverage.
-- Negative authorization regression coverage.
-- Missing dependency rejection.
-- Transaction rollback verification.
-- Repeated application verification.
-- Cleanup and concise diagnostic evidence.
+- Verified local Docker endpoint selection.
+- Immutable local image resolution.
+- Disposable PostgreSQL fixture execution.
+- Explicit success and rejection expectations.
+- SQLSTATE and diagnostic message verification.
+- Deterministic snapshot comparison.
+- Container ownership and cleanup verification.
+- Synthetic authorization regression scenarios.
+- Registered fixture unit and integration suites.
+- Consolidated acceptance entry point.
 
-Do not publish sensitive remediation details.
+Acceptance:
+
+- Existing bootstrap regression tests pass.
+- Fixture runner unit tests pass.
+- All synthetic PostgreSQL scenarios pass.
+- Repeated remediation produces equivalent catalog state.
+- Expected rejection requires the intended SQLSTATE.
+- Failed remediation preserves the captured catalog state.
+- All fixture containers are cleaned up.
+- A validated private checkpoint is persisted.
+- The engineering lease is released.
+
+#### AE-B00-02B — Private authorization regression integration
+
+Dependencies:
+
+- AE-B00-02A accepted.
+- Existing authorization fixture and patch inspected.
+
+Deliverables:
+
+- Register the actual private authorization regression suite.
+- Verify existing positive authorization coverage.
+- Verify missing object handling.
+- Verify inherited privilege rejection.
+- Verify transaction rollback.
+- Verify sequence authorization.
+- Verify intended application callers remain compatible.
+- Verify repeated application.
+
+Preserve confidential remediation details outside public
+repository history.
+
+Synthetic fixture acceptance does not establish production
+compatibility or certify the actual authorization patch.
+
+No production deployment is authorized by these tests.
 
 ### AE-B00-03 — Scheduled execution qualification
 

@@ -21,6 +21,22 @@ const SUITES = Object.freeze({
         `${BASE}/scripts/bootstrap.mjs`,
         `${BASE}/tests/engineering-core.test.mjs`,
     ],
+
+    'fixture-unit': [
+        `${BASE}/scripts/engineering-core.mjs`,
+        `${BASE}/scripts/bootstrap.mjs`,
+        `${BASE}/scripts/fixture-runner.mjs`,
+        `${BASE}/tests/fixture-runner.test.mjs`,
+    ],
+
+    'fixture-smoke': [
+        `${BASE}/scripts/engineering-core.mjs`,
+        `${BASE}/scripts/bootstrap.mjs`,
+        `${BASE}/scripts/fixture-runner.mjs`,
+        `${BASE}/scripts/fixture-scenarios.mjs`,
+        `${BASE}/scripts/accept-fixtures.mjs`,
+        `${BASE}/scripts/fixture-smoke.mjs`,
+    ],
 });
 
 // ============================================================
@@ -637,15 +653,30 @@ export function validate(repo, token, suite) {
             ),
         );
 
+        const entry = SUITES[suite].at(-1);
+
+        const liveFixture =
+            suite === 'fixture-smoke';
+
+        const args = liveFixture
+            ? [
+                entry,
+            ]
+            : [
+                '--test',
+                '--test-reporter=tap',
+                entry,
+            ];
+
         const result = run(
             process.execPath,
-            [
-                '--test',
-                SUITES[suite].at(-1),
-            ],
+            args,
             repo.root,
             {
-                timeout: 120000,
+                timeout: liveFixture
+                    ? 480000
+                    : 120000,
+
                 env,
             },
         );

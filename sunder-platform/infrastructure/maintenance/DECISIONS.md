@@ -122,3 +122,98 @@ Rationale:
 
 A successful connectivity test does not establish a dependable
 autonomous engineering system.
+
+## AE-D09 — Declarative fixture scenarios
+
+Decision:
+
+Represent database regression tests as ordered SQL operations
+with explicit outcome expectations.
+
+Supported expectations include successful execution, specific
+SQLSTATE rejection, scalar output, and comparison with an earlier
+successful operation.
+
+Rationale:
+
+Separate domain assertions from container orchestration and make
+future regression suites inexpensive to implement.
+
+## AE-D10 — Isolated disposable PostgreSQL
+
+Decision:
+
+Execute each database fixture in a dedicated disposable
+PostgreSQL container.
+
+Use a verified local Docker endpoint and resolve the approved
+locally available image to its immutable identifier.
+
+Do not pull images automatically, expose database ports,
+attach host mounts, or provide production credentials.
+
+Rationale:
+
+Prevent regression tests from interfering with existing
+development databases or production resources.
+
+## AE-D11 — Expected failure semantics
+
+Decision:
+
+A negative SQL test passes only when the observed process
+result and SQLSTATE match the configured rejection.
+
+Additional diagnostic message expectations may distinguish
+otherwise identical SQLSTATE values.
+
+Rationale:
+
+An infrastructure failure is not evidence of correct
+authorization behavior.
+
+## AE-D12 — Transaction rollback evidence
+
+Decision:
+
+Use deterministic catalog snapshots to compare selected
+database properties before and after rejected remediation.
+
+Rationale:
+
+A failed transactional remediation must not leave partially
+applied authorization changes.
+
+Limitation:
+
+Snapshot equivalence establishes preservation only of the
+properties included in the snapshot query.
+
+## AE-D13 — Fixture ownership and cleanup
+
+Decision:
+
+Assign each fixture a unique name and ownership label.
+
+Remove only the exact container identified through its unique
+ownership label when cleanup is necessary.
+
+Verify that the fixture no longer exists before reporting
+successful validation.
+
+Never perform global Docker pruning as fixture cleanup.
+
+## AE-D14 — Public infrastructure and private remediation
+
+Decision:
+
+Keep reusable fixture execution and synthetic scenarios in
+public repository history.
+
+Keep actual unpublished security findings, remediation
+scripts and sensitive regression definitions private.
+
+Rationale:
+
+Reusable engineering infrastructure can be developed and
+reviewed independently of confidential security work.

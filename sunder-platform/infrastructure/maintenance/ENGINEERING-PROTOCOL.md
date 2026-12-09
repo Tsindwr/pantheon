@@ -219,3 +219,37 @@ and necessary Product Owner interventions.
 Avoid repetitive unchanged-state notifications.
 
 Protect private runtime evidence from public repository publication.
+
+## Database fixture execution
+
+Use the registered fixture runner for disposable PostgreSQL
+regression tests where applicable.
+
+Each fixture must use a verified local Docker endpoint and
+a locally available approved image.
+
+Never provide production credentials to a fixture.
+
+Do not expose ports or attach host directories to authorization
+regression containers.
+
+Each fixture scenario must establish an independent database
+environment.
+
+Expected rejection tests must distinguish SQL authorization
+failures from process execution, connection, and infrastructure
+failures.
+
+Use deterministic snapshots for relevant rollback and repeated
+application assertions.
+
+Verify container cleanup before reporting validation success.
+
+If cleanup cannot be verified, preserve the observed failure
+and require review before launching additional fixtures.
+
+Never remove unrelated Docker containers, volumes, images,
+or networks during fixture recovery.
+
+Synthetic fixture success does not independently authorize
+production remediation or establish application compatibility.
