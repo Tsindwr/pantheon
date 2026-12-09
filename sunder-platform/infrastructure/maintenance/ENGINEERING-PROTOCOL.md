@@ -297,3 +297,39 @@ Record partial execution as incomplete validation.
 
 Do not automatically resume a partially executed fixture suite
 without inspecting its ownership and cleanup state.
+
+## Scheduled worker qualification
+
+Before relying on ordinary autonomous engineering execution,
+qualify the actual scheduled worker according to QUALIFICATION.md.
+
+Local engineering infrastructure acceptance is a prerequisite,
+not evidence of scheduled qualification.
+
+Use the dedicated qualification CLI and private qualification
+journal for all qualification transitions.
+
+Do not replace the ordinary engineering checkpoint.
+
+Preserve the existing authorization, confidentiality, workspace,
+request conservation, and working hours requirements.
+
+During qualification:
+
+- Use only the disposable engineering exercise.
+- Do not modify application or remediation implementation files.
+- Do not modify trusted qualification verifiers.
+- Do not manually advance qualification state.
+- Retrieve actual completed remote process output.
+- Diagnose observed behavioral failures.
+- Submit actual candidate implementation source.
+- Preserve accepted behavior.
+- Require a separate scheduled execution for continuity.
+
+Corroborate completion evidence against actual scheduler history.
+
+A successful qualification journal does not independently
+authorize production deployment or unrestricted autonomous work.
+
+Restore ordinary scheduled maintenance only through the reviewed
+operational integration procedure.

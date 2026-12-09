@@ -110,22 +110,71 @@ No production deployment is authorized by these tests.
 
 ### AE-B00-03 — Scheduled execution qualification
 
-Priority: High
+Priority: Immediate after AE-B00-02B
 
 Dependencies:
 
-- AE-B00-01.
-- A registered representative validation suite.
+- Engineering bootstrap accepted.
+- Public database fixture infrastructure accepted.
+- Private authorization regression integration accepted.
+- Ordinary scheduled worker paused during installation.
+
+#### AE-B00-03A — Qualification infrastructure
+
+Deliverables:
+
+- Deterministic qualification state machine.
+- Private cumulative qualification journal.
+- Delayed process completion probe.
+- Process receipt verification.
+- Disposable JavaScript engineering exercise.
+- Deliberate behavioral failure reproduction.
+- Actual candidate implementation validation.
+- Separate session continuity verification.
+- Repository baseline and publication boundary checks.
+- Qualification regression suite.
+- Qualification protocol.
 
 Acceptance:
 
-- Scheduled execution successfully inspects and claims the worktree.
-- A tangible authorized implementation increment is completed.
-- Validation results are retrieved.
-- A deliberate synthetic failure is correctly reported.
-- A subsequent session resumes from persisted state.
-- Remote requests are used efficiently.
-- No overlapping engineering sessions occur.
+- Qualification regression suite passes.
+- Qualification state persists correctly.
+- Invalid transitions are rejected.
+- Failed implementation does not advance qualification.
+- Process receipt replay is rejected.
+- A later session is required for continuity.
+- The primary engineering checkpoint remains preserved.
+- Engineering ownership is released.
+- Public implementation is committed and safely published.
+
+#### AE-B00-03B — Scheduled execution experiments
+
+Dependencies:
+
+- AE-B00-03A accepted.
+- Desktop Commander connectivity available.
+- Authorized scheduled execution environment.
+
+Qualification gates:
+
+- Q01: connectivity and repository identity.
+- Q02: actual remote process completion retrieval.
+- Q03: deliberate failure diagnosis and repair.
+- Q04: additional validated engineering behavior.
+- Q05: continuity across actual scheduled executions.
+
+Acceptance:
+
+- All qualification gates have observed supporting evidence.
+- Remote completion evidence is retrieved.
+- Actual implementation is performed and validated.
+- Distinct scheduled sessions demonstrate continuity.
+- Approximate Desktop Worker requests are recorded.
+- No unrelated repository or production changes occur.
+- Qualification journal and scheduler history agree.
+
+Do not restore ordinary scheduled maintenance execution until
+operational integration has been reviewed under AE-B00-04.
 
 ### AE-B00-04 — Operational integration
 

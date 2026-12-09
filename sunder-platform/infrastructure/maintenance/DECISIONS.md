@@ -286,3 +286,110 @@ Limitation:
 
 Current Git index inspection does not replace historical commit
 review or confidentiality assessment of public changes.
+
+## AE-D20 — Independent qualification journal
+
+Decision:
+
+Maintain cumulative qualification evidence separately from the
+ordinary engineering checkpoint.
+
+Rationale:
+
+Execution experiments must not replace accepted application or
+security validation evidence.
+
+## AE-D21 — Process completion receipts
+
+Decision:
+
+Require a completed delayed child process to produce a receipt.
+
+Persist only its digest and require an explicit acknowledgement
+using the original execution session identifier.
+
+Rationale:
+
+Process initiation is not sufficient evidence of completed
+remote execution.
+
+Limitation:
+
+The receipt establishes local completion and acknowledgement.
+Remote provider behavior must be corroborated separately.
+
+## AE-D22 — Disposable implementation exercise
+
+Decision:
+
+Qualify failure recovery and engineering behavior using a
+synthetic JavaScript module stored in private engineering state.
+
+The worker must submit actual implementation source rather than
+invoke a predetermined repair procedure.
+
+Rationale:
+
+Test the worker's ability to diagnose, implement, and validate
+without changing application or production code.
+
+Limitation:
+
+This is a bounded engineering exercise, not a general assessment
+of all software development capabilities.
+
+## AE-D23 — Preserved accepted implementation
+
+Decision:
+
+A candidate implementation replaces the accepted exercise source
+only after successful behavioral validation.
+
+Record failed behavioral attempts without advancing qualification.
+
+Rationale:
+
+Qualification must preserve established behavior while the
+worker develops additional functionality.
+
+## AE-D24 — Separate session continuity
+
+Decision:
+
+Require a distinct execution session identifier and the current
+continuity challenge to complete Q05.
+
+Corroborate the identifiers against actual scheduled run history.
+
+Rationale:
+
+Continuity must demonstrate persistence across executions rather
+than multiple commands within one conversation.
+
+## AE-D25 — Stable qualification baseline
+
+Decision:
+
+Bind the qualification journal to a specific Git commit.
+
+Require a clean tracked working tree and verify the private
+publication boundary during qualification.
+
+Rationale:
+
+Changes to the qualification infrastructure during an experiment
+would make the results difficult to interpret.
+
+## AE-D26 — Qualification ownership
+
+Decision:
+
+Acquire and release the existing engineering lease for each
+mutating qualification command.
+
+Do not retain ownership between completed qualification operations.
+
+Rationale:
+
+The qualification journal establishes continuity independently
+of long-lived process ownership.
