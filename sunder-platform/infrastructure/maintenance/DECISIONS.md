@@ -217,3 +217,72 @@ Rationale:
 
 Reusable engineering infrastructure can be developed and
 reviewed independently of confidential security work.
+
+## AE-D15 — Registered private validation
+
+Decision:
+
+Permit explicitly registered validation suites whose implementation
+inputs exist locally outside public repository history.
+
+The public engineering registry defines the required input paths,
+while the confidential implementation and regression definitions
+remain private.
+
+Rationale:
+
+Confidential engineering work requires the same deterministic
+validation evidence as ordinary published implementation.
+
+Missing private inputs must fail private validation rather than
+produce a successful skipped result.
+
+## AE-D16 — Authoritative verification outcomes
+
+Decision:
+
+Verification must produce a failing process outcome whenever a
+required assertion is false, null, or absent.
+
+Rationale:
+
+Diagnostic output alone does not establish a successful validation
+boundary.
+
+## AE-D17 — Behavioral and structural regression coverage
+
+Decision:
+
+Combine catalog assertions, actual authorized behavior, explicit
+denied operations, and transactional rollback comparison.
+
+Rationale:
+
+No single verification technique independently establishes complete
+authorization compatibility.
+
+## AE-D18 — Aggregate fixture execution budget
+
+Decision:
+
+Apply a bounded aggregate execution budget to substantial fixture
+suites, while preserving time for individual fixture cleanup.
+
+Incomplete coverage is a failed validation outcome.
+
+## AE-D19 — Private publication verification
+
+Decision:
+
+Private acceptance verifies that confidential implementation
+inputs are not tracked or staged in Git.
+
+Rationale:
+
+Successful local validation must not accidentally authorize
+public disclosure.
+
+Limitation:
+
+Current Git index inspection does not replace historical commit
+review or confidentiality assessment of public changes.

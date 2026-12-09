@@ -253,3 +253,47 @@ or networks during fixture recovery.
 
 Synthetic fixture success does not independently authorize
 production remediation or establish application compatibility.
+
+## Private validation suites
+
+Explicitly registered private validation suites may depend on local
+files that are intentionally excluded from public repository history.
+
+Do not silently skip a private suite because its required inputs
+are absent.
+
+Do not stage confidential implementation files to satisfy an
+engineering persistence requirement.
+
+Use the worktree administrative directory for private validation
+evidence and checkpoint persistence.
+
+Verify the publication boundary before and after private acceptance.
+
+A successful private checkpoint is evidence of local validation only.
+
+It does not authorize production deployment, public disclosure,
+or changes to established security policy.
+
+## Verification semantics
+
+A required verification condition must produce a failing validation
+outcome when it is false, null, or missing.
+
+Where applicable, verify both rejection and acceptance of the
+verification procedure itself.
+
+Keep structural assertions distinct from behavioral assertions.
+
+## Fixture execution budgets
+
+Substantial fixture suites must preserve adequate execution time
+for cleanup.
+
+Do not initiate another disposable fixture when insufficient time
+remains to conclude it safely.
+
+Record partial execution as incomplete validation.
+
+Do not automatically resume a partially executed fixture suite
+without inspecting its ownership and cleanup state.

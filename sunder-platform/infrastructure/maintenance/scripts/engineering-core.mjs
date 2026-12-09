@@ -8,6 +8,29 @@ export const BRANCH =
 
 const BASE = 'sunder-platform/infrastructure/maintenance';
 
+const PRIVATE_PATCH =
+    'sunder-platform/infrastructure/supabase/patches/PTN-SEC-B01-01';
+
+const SECURITY_INPUTS = Object.freeze([
+    `${BASE}/scripts/engineering-core.mjs`,
+
+    `${BASE}/scripts/bootstrap.mjs`,
+
+    `${BASE}/scripts/fixture-runner.mjs`,
+
+    `${PRIVATE_PATCH}/apply.sql`,
+
+    `${PRIVATE_PATCH}/fixture.sql`,
+
+    `${PRIVATE_PATCH}/preflight.sql`,
+
+    `${PRIVATE_PATCH}/verify.sql`,
+
+    `${PRIVATE_PATCH}/regression.sql`,
+
+    `${PRIVATE_PATCH}/security-scenarios.mjs`,
+]);
+
 const ORIGINS = new Set([
     'https://github.com/Tsindwr/pantheon.git',
     'https://github.com/Tsindwr/pantheon',
@@ -18,24 +41,50 @@ const ORIGINS = new Set([
 const SUITES = Object.freeze({
     bootstrap: [
         `${BASE}/scripts/engineering-core.mjs`,
+
         `${BASE}/scripts/bootstrap.mjs`,
+
         `${BASE}/tests/engineering-core.test.mjs`,
     ],
 
     'fixture-unit': [
         `${BASE}/scripts/engineering-core.mjs`,
+
         `${BASE}/scripts/bootstrap.mjs`,
+
         `${BASE}/scripts/fixture-runner.mjs`,
+
         `${BASE}/tests/fixture-runner.test.mjs`,
     ],
 
     'fixture-smoke': [
         `${BASE}/scripts/engineering-core.mjs`,
+
         `${BASE}/scripts/bootstrap.mjs`,
+
         `${BASE}/scripts/fixture-runner.mjs`,
+
         `${BASE}/scripts/fixture-scenarios.mjs`,
+
         `${BASE}/scripts/accept-fixtures.mjs`,
+
         `${BASE}/scripts/fixture-smoke.mjs`,
+    ],
+
+    'security-unit': [
+        ...SECURITY_INPUTS,
+
+        `${PRIVATE_PATCH}/security-scenarios.test.mjs`,
+    ],
+
+    security: [
+        ...SECURITY_INPUTS,
+
+        `${PRIVATE_PATCH}/security-scenarios.test.mjs`,
+
+        `${PRIVATE_PATCH}/accept-security.mjs`,
+
+        `${PRIVATE_PATCH}/security-smoke.mjs`,
     ],
 });
 
@@ -655,8 +704,10 @@ export function validate(repo, token, suite) {
 
         const entry = SUITES[suite].at(-1);
 
-        const liveFixture =
-            suite === 'fixture-smoke';
+        const liveFixture = [
+            'fixture-smoke',
+            'security',
+        ].includes(suite);
 
         const args = liveFixture
             ? [

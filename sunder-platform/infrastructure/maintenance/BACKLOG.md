@@ -71,24 +71,40 @@ Acceptance:
 Dependencies:
 
 - AE-B00-02A accepted.
-- Existing authorization fixture and patch inspected.
+- Existing private authorization fixture and patch inspected.
 
 Deliverables:
 
-- Register the actual private authorization regression suite.
-- Verify existing positive authorization coverage.
-- Verify missing object handling.
-- Verify inherited privilege rejection.
-- Verify transaction rollback.
-- Verify sequence authorization.
-- Verify intended application callers remain compatible.
-- Verify repeated application.
+- Registered private scenario definition validation.
+- Registered private integration validation.
+- Authoritative authorization verification.
+- Existing positive behavior regression integration.
+- Explicit behavioral denial coverage.
+- Missing schema dependency coverage.
+- Inherited privilege rejection coverage.
+- Structural compatibility rejection coverage.
+- Transaction rollback comparison.
+- Repeated application comparison.
+- Consolidated private acceptance lifecycle.
+- Private file publication verification.
+
+Acceptance:
+
+- Public bootstrap and fixture regression suites pass.
+- Private scenario definition tests pass.
+- All registered private integration scenarios pass.
+- Expected rejection requires its intended SQLSTATE.
+- Failed remediation preserves the captured catalog state.
+- Repeated remediation preserves the expected catalog state.
+- Private inputs remain outside the Git index.
+- Disposable fixture cleanup is verified.
+- A validated private checkpoint is persisted.
+- The engineering lease is released.
+
+Synthetic fixture acceptance does not establish production compatibility.
 
 Preserve confidential remediation details outside public
 repository history.
-
-Synthetic fixture acceptance does not establish production
-compatibility or certify the actual authorization patch.
 
 No production deployment is authorized by these tests.
 
