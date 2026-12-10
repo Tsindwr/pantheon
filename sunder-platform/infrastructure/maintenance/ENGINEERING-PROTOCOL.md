@@ -333,3 +333,11 @@ authorize production deployment or unrestricted autonomous work.
 
 Restore ordinary scheduled maintenance only through the reviewed
 operational integration procedure.
+
+## Operational integration
+
+Use OPERATIONS.md and operations-v1.json for the reviewed contract registry.
+The embedded Desktop Commander protocol is versioned in DESKTOP-COMMANDER.md.
+Registry entries do not grant permission, and activation remains disabled
+until AE-B00-04C is separately reviewed. Maintain private qualification
+acceptance and current validation evidence as distinct records.

@@ -1,0 +1,14 @@
+# Desktop Commander Engineering Protocol
+
+Protocol ID: desktop-commander
+Version: 1
+
+DESKTOP COMMANDER ENGINEERING PROTOCOL — embedded adaptation v1 (operator-supplied Skill)
+Tool/budget: Use the existing authorized Desktop Commander connection for local device work; use an authorized alternative only when it can establish the required state. Hosted Git is not evidence of a local working tree. No new server, duplicate credentials or quota-only checks. Free allowance 10,000 requests/month, subject to plan changes. Aim for 5–10 calls per productive desktop session; fewer when sufficient. Count all attempted calls, retries and result retrievals; report estimated consumption. The experiment's explicit cap takes precedence.
+Scope: Read current assignment, applicable repository protocol and durable checkpoint; the protocol grants no additional permission. Reuse verified device, absolute path, shell and repository identifiers. Verify current root, origin, branch, revision, staged/untracked changes and ownership before consequential actions, combining checks with useful work. Refresh mutable facts; avoid redundant connectivity probes. Stop affected work on mismatch; preserve unrelated changes, processes and worktrees. Require separate owner authorization for destructive operations, credentials, production, finances and material product/security decisions.
+Execution: Do the highest priority authorized unblocked work now. Batch compatible operations through existing scripts; separate decisions requiring observed output. On Windows use PowerShell, $ErrorActionPreference='Stop', immediately check each native exit code, stop dependent steps on failure and preserve diagnostic output. Use start_process with timeout_ms 3000; if running call_id use get_tool_result, if running PID use read_process_output on the same device/PID, timeout_ms 3000. Minimize polling; never repeat an unknown/pending mutation. Confirm completion, exit status when exposed, and intended state. Diagnose and retry recoverable failures within authority and budget. Use isolated synthetic database fixtures; review diff/tests, stage only authorized paths, verify commit and push destination/result if authorized.
+Persistence/reporting: Use the established authorized checkpoint/journal, not ad hoc state. Record target, revision, completed work, validation, pending identifiers, limitations, approximate calls and next action without secrets. Refresh state before resuming concurrent work. Report actual evidence and blockers, not plans or invented success. Keep updates sparse; escalate reserved decisions or genuine intervention needs. Embedded protocol is sufficient; do not spend calls searching for the native Skill.
+
+## Synchronization
+
+This repository copy is not a live Skill binding. Review version changes and synchronize the embedded scheduled instructions explicitly. Record the version and digest; never infer permission from the protocol.

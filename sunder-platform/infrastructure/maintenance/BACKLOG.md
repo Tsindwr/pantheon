@@ -192,6 +192,26 @@ Deliverables:
 - Session productivity measurement.
 - Documented escalation and recovery procedures.
 
+#### AE-B00-04A - Operational contracts
+
+- Versioned registry and embedded Desktop Commander protocol.
+- Strict authority, scope, dependency and request budget validation.
+- Private qualification acceptance corroborated with scheduler history.
+- Registered contract regression suite.
+- No ordinary maintenance activation.
+
+#### AE-B00-04B - Engineering coordination
+
+- Assignment selection and lifecycle.
+- Durable progress, pending operation recovery and evidence verification.
+- Reuse existing engineering ownership; keep activation disabled.
+
+#### AE-B00-04C - Supervised activation
+
+- Separately approved bounded maintenance pilot.
+- Reviewed recurring instructions and operational reporting.
+- Explicit acceptance before sustained maintenance.
+
 ## PTN-SEC-B01 — Authorization remediation
 
 Priority: Critical within approved security workstream.

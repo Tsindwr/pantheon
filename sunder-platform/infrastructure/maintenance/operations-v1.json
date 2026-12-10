@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "project": "pantheon",
+  "activation": "disabled",
+  "protocol": {
+    "id": "desktop-commander",
+    "version": 1,
+    "file": "DESKTOP-COMMANDER.md"
+  },
+  "policy": {
+    "repository": "Tsindwr/pantheon",
+    "branch": "feat/pantheon-automated-maintenance-b01",
+    "timezone": "America/Detroit",
+    "weekdays": [
+      "MO",
+      "TU",
+      "WE",
+      "TH",
+      "FR"
+    ],
+    "start": "09:00",
+    "end": "18:00",
+    "targetRequests": 10,
+    "maxRequests": 16,
+    "monthlyAllowanceEstimate": 10000,
+    "authorization": "explicit-owner",
+    "privateState": "git-administrative",
+    "production": false,
+    "protectedBranchIntegration": false
+  },
+  "capabilities": [
+    {
+      "id": "scheduled-connectivity",
+      "status": "tested-here",
+      "evidence": "E02",
+      "scope": "qualification"
+    },
+    {
+      "id": "deferred-process",
+      "status": "tested-here",
+      "evidence": "E03",
+      "scope": "qualification"
+    },
+    {
+      "id": "persistent-mutation",
+      "status": "tested-here",
+      "evidence": "E04",
+      "scope": "qualification"
+    },
+    {
+      "id": "receipt-acknowledgement",
+      "status": "tested-here",
+      "evidence": "E05A",
+      "scope": "qualification"
+    },
+    {
+      "id": "bounded-implementation",
+      "status": "tested-here",
+      "evidence": "E05B",
+      "scope": "qualification"
+    },
+    {
+      "id": "session-continuity",
+      "status": "tested-here",
+      "evidence": "E06",
+      "scope": "qualification"
+    },
+    {
+      "id": "deferred-tool",
+      "status": "tested-here",
+      "evidence": "E06",
+      "scope": "qualification"
+    },
+    {
+      "id": "native-skill",
+      "status": "unknown",
+      "evidence": "Not exposed in tested scheduled runs",
+      "scope": "scheduled"
+    },
+    {
+      "id": "sustained-maintenance",
+      "status": "unknown",
+      "evidence": "Supervised pilot required",
+      "scope": "ordinary"
+    },
+    {
+      "id": "concurrent-agents",
+      "status": "unknown",
+      "evidence": "Not qualified",
+      "scope": "ordinary"
+    }
+  ],
+  "assignments": [
+    {
+      "id": "AE-B00-04B",
+      "initiative": "PTN-AE",
+      "title": "Engineering coordination",
+      "objective": "Implement assignment lifecycle and interruption recovery using existing leases and checkpoints.",
+      "priority": 100,
+      "dependsOn": [
+        "AE-B00-04A"
+      ],
+      "mode": "interactive",
+      "authorization": "requires-owner",
+      "requiredCapabilities": [
+        "persistent-mutation",
+        "session-continuity"
+      ],
+      "actions": [
+        "inspect",
+        "edit",
+        "validate",
+        "commit",
+        "push"
+      ],
+      "allowedPaths": [
+        "scripts/operations-core.mjs",
+        "scripts/operations.mjs",
+        "scripts/assignment-core.mjs",
+        "tests/assignment.test.mjs",
+        "scripts/engineering-core.mjs",
+        "OPERATIONS.md",
+        "BACKLOG.md",
+        "DECISIONS.md",
+        "operations-v1.json",
+        "tests/operations.test.mjs"
+      ],
+      "validationSuites": [
+        "operational-contracts",
+        "bootstrap"
+      ],
+      "requestBudget": {
+        "target": 10,
+        "max": 16
+      },
+      "acceptance": [
+        "Lifecycle and recovery tests pass",
+        "Pending mutations cannot be replayed",
+        "Activation remains disabled"
+      ]
+    },
+    {
+      "id": "AE-B00-04C",
+      "initiative": "PTN-AE",
+      "title": "Supervised activation",
+      "objective": "Review and qualify a bounded ordinary maintenance assignment after coordination.",
+      "priority": 90,
+      "dependsOn": [
+        "AE-B00-04B"
+      ],
+      "mode": "scheduled",
+      "authorization": "requires-owner",
+      "requiredCapabilities": [
+        "scheduled-connectivity",
+        "deferred-process",
+        "persistent-mutation",
+        "bounded-implementation",
+        "session-continuity",
+        "deferred-tool"
+      ],
+      "actions": [
+        "inspect",
+        "validate"
+      ],
+      "allowedPaths": [],
+      "validationSuites": [
+        "operational-contracts"
+      ],
+      "requestBudget": {
+        "target": 5,
+        "max": 10
+      },
+      "acceptance": [
+        "Owner approves assignment and activation separately",
+        "Observed run preserves boundaries and records outcome"
+      ]
+    }
+  ]
+}

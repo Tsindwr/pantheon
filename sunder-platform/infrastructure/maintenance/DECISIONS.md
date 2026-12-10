@@ -393,3 +393,24 @@ Rationale:
 
 The qualification journal establishes continuity independently
 of long-lived process ownership.
+
+## AE-D27 - Operational contracts do not grant authority
+
+Maintain reviewed, versioned assignment contracts and capability records.
+Keep operational activation disabled until separately approved under AE-B00-04C.
+Treat the embedded Desktop Commander protocol as a versioned copy, not a
+native Skill binding. Validate and review any synchronization.
+
+## AE-D28 - Historical scheduled qualification acceptance
+
+Record scheduler-corroborated journal acceptance privately, bound to the
+qualified baseline and contract/protocol digests. A descendant commit does
+not turn historical evidence into current validation. Separate actual
+scheduler run records from application-generated session labels.
+
+## AE-D29 - Incremental integration
+
+Reuse existing leases, validation and checkpoints; introduce no additional
+server, database or recurring worker during AE-B00-04A. Assignment
+lifecycle and interruption recovery are AE-B00-04B; supervised activation
+requires separate owner review in AE-B00-04C.

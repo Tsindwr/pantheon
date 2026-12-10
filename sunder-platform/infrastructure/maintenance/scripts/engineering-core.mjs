@@ -47,6 +47,20 @@ const SUITES = Object.freeze({
         `${BASE}/tests/engineering-core.test.mjs`,
     ],
 
+    'operational-contracts': [
+        `${BASE}/scripts/engineering-core.mjs`,
+        `${BASE}/scripts/bootstrap.mjs`,
+        `${BASE}/scripts/qualification-core.mjs`,
+        `${BASE}/scripts/qualification-fixture.mjs`,
+        `${BASE}/scripts/qualification.mjs`,
+        `${BASE}/scripts/operations-core.mjs`,
+        `${BASE}/scripts/operations.mjs`,
+        `${BASE}/operations-v1.json`,
+        `${BASE}/DESKTOP-COMMANDER.md`,
+        `${BASE}/OPERATIONS.md`,
+        `${BASE}/tests/operations.test.mjs`,
+    ],
+
     'fixture-unit': [
         `${BASE}/scripts/engineering-core.mjs`,
 
