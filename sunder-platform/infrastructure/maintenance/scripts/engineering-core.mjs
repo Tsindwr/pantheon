@@ -60,6 +60,8 @@ const SUITES = Object.freeze({
         `${BASE}/OPERATIONS.md`,
         `${BASE}/scripts/assignment-core.mjs`,
         `${BASE}/tests/assignment.test.mjs`,
+        `${BASE}/scripts/pilot-core.mjs`,
+        `${BASE}/tests/pilot.test.mjs`,
         `${BASE}/tests/operations.test.mjs`,
     ],
 

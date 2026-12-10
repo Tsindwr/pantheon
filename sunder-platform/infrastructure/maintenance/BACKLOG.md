@@ -298,3 +298,11 @@ dependency selection, scoped operations, pending intent preservation,
 reviewed continuation, request accounting and fresh completion evidence.
 Record the coordinator installation as reviewed adoption, not a simulated
 prior coordinated session. Do not activate scheduled maintenance.
+
+#### AE-B00-04C pilot acceptance boundary
+
+One explicitly armed PTN-AMSC-B01 readiness inspection with registered
+validation, preserved state, actual scheduler evidence, and operator
+review. No tracked edits or production access in the scheduled pilot.
+The review determines the next productive increment and whether further
+activation is warranted.

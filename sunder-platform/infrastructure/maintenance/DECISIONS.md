@@ -431,3 +431,11 @@ boundary. Check the expected upstream tracking revision and corroborate
 publication separately. Treat the initial installation as reviewed adoption,
 not retrospective coordinated execution. Preserve the accepted contract
 registry and protocol bytes. Ordinary activation remains disabled.
+
+## AE-D32 - Supervised activation through a single expiring grant
+
+Authorize the fixed readiness audit separately from ordinary activation.
+Bind the grant to the reviewed revision, accepted predecessor and exact
+contract/protocol bytes. Consume it before local validation and retain
+interrupted ownership and intent. Accept only after observed scheduler
+execution and operator review; no automatic recurrence or renewal.

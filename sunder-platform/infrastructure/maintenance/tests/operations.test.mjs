@@ -132,3 +132,5 @@ test('private acceptance is write-once, lease-guarded, sanitized and detects cha
 });
 
 import './assignment.test.mjs';
+
+import './pilot.test.mjs';

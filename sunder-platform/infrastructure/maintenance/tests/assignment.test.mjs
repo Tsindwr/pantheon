@@ -140,7 +140,7 @@ test('actual private ledger shares ownership, survives interruption and requires
             fs.copyFileSync(new URL('../'+file,import.meta.url),path.join(dir,file));
         for(const file of ['scripts/engineering-core.mjs','scripts/bootstrap.mjs','scripts/qualification-core.mjs',
             'scripts/qualification-fixture.mjs','scripts/qualification.mjs','scripts/operations-core.mjs','scripts/operations.mjs',
-            'scripts/assignment-core.mjs','tests/assignment.test.mjs','OPERATIONS.md'])
+            'scripts/assignment-core.mjs','tests/assignment.test.mjs','scripts/pilot-core.mjs','tests/pilot.test.mjs','OPERATIONS.md'])
             fs.writeFileSync(path.join(dir,file),'// synthetic input\n');
         for(const file of ['tests/engineering-core.test.mjs','tests/operations.test.mjs'])
             fs.writeFileSync(path.join(dir,file),"import test from 'node:test'; test('synthetic passing input',()=>{});\n");

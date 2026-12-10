@@ -155,3 +155,60 @@ Their existing acceptance remains bound to their exact digests. The
 assignment ledger is distinct from the qualification journal and the
 ordinary checkpoint. Completion is historical evidence tied to its commit,
 not a claim that validation will remain current after later edits.
+
+## AE-B00-04C: Supervised activation
+
+The first ordinary maintenance assignment is an inspection and validation
+pilot for PTN-AMSC-B01 readiness. It inventories tracked workspace package
+manifests, the shared maintenance package, workflow filenames, local
+maintenance files and tracked dependency artifacts. It does not inspect
+application data or credentials, call external services, remove dependencies,
+change tracked files, deploy, or create a maintenance package. Findings
+are a starting point for the next engineering increment, not proof of
+workflow behavior or production readiness.
+
+The fixed local runner uses the existing lease and operation lock and
+stores pilot-v1.json in private worktree administrative storage. It binds
+one explicit owner grant to the reviewed setup revision, predecessor
+completion, registry and protocol digests, and expiry. It accepts only
+weekdays 09:00-18:00 America/Detroit. The approved actions remain inspect
+and validate, as in the unchanged operational registry.
+
+Inspect with:
+
+    node sunder-platform/infrastructure/maintenance/scripts/operations.mjs pilot-status
+
+Arm interactively with an existing lease and freshly passed registered
+operational-contracts suite at the reviewed setup revision:
+
+    node sunder-platform/infrastructure/maintenance/scripts/operations.mjs pilot-arm --token TOKEN --grant-base64 BASE64
+
+The payload contains ownerReference and expiresAt (UTC ISO timestamp, no
+more than 48 hours after arming). Confirm actual remote publication
+independently before arming. The grant ID is a correlation identifier,
+not a credential or a general authority token. The scheduled worker
+uses only the explicit grant and fixed runner:
+
+    node sunder-platform/infrastructure/maintenance/scripts/operations.mjs pilot-run --grant GRANT_ID
+
+The runner claims ownership, persists a running intent including the
+local PID and session identifier, archives the prior suite evidence,
+inspects tracked paths and executes the registered suite. It verifies
+fresh passing evidence and preservation of prior private qualification,
+assignment, checkpoint and unrelated validation files. A terminal
+success becomes awaiting-review; a known failed validation becomes
+failed. An unexpected interruption retains running intent and lease
+for reviewed reconciliation. Never rerun a consumed grant, reset private
+state, delete a lock, or infer success from a pending process.
+
+The worker reports actual provider identifiers, termination, elapsed
+time and attempted call count. Local PID is not the provider PID.
+The scheduler history independently corroborates the actual invocation.
+A report is not acceptance of recurring work. The old 04B checkpoint
+remains intact until the operator reviews the pilot. Ordinary activation
+remains disabled; no automatic grant renewal or recurrence is implemented.
+
+The new protocol deliberately avoids reusing the 04B lifecycle ledger
+as a mutable pilot queue. Its accepted record remains historical evidence;
+the one-shot grant uses the same ownership mechanism and a separate
+private intent record. No parallel assignment authority is introduced.
