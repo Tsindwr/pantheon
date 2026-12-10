@@ -289,3 +289,12 @@ verified engineering increment.
 When a workstream is blocked, continue independent authorized work.
 
 Do not treat this backlog as permission to expand product scope.
+
+#### AE-B00-04B acceptance boundary
+
+Coordinate the registered interactive integration assignment through the
+existing lease, private event ledger and deterministic validation. Verify
+dependency selection, scoped operations, pending intent preservation,
+reviewed continuation, request accounting and fresh completion evidence.
+Record the coordinator installation as reviewed adoption, not a simulated
+prior coordinated session. Do not activate scheduled maintenance.

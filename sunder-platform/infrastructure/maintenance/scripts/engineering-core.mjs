@@ -58,6 +58,8 @@ const SUITES = Object.freeze({
         `${BASE}/operations-v1.json`,
         `${BASE}/DESKTOP-COMMANDER.md`,
         `${BASE}/OPERATIONS.md`,
+        `${BASE}/scripts/assignment-core.mjs`,
+        `${BASE}/tests/assignment.test.mjs`,
         `${BASE}/tests/operations.test.mjs`,
     ],
 
@@ -912,4 +914,26 @@ export function release(repo, token) {
             released: l.id,
         };
     });
+}
+
+// Coordination shares the existing lease and operation lock. The callback
+// is trusted local code; no separate ownership is introduced.
+export function withEngineeringLease(repo, token, action) {
+    return operation(repo, () => action(publicLease(lease(repo, token))));
+}
+
+// Read current evidence without starting another operation.
+// Used under the existing lock during assignment completion.
+export function currentValidation(repo, token, suite) {
+    current(repo);
+    const l = lease(repo, token);
+    if (!Object.hasOwn(SUITES, suite)) throw new Error('Unknown validation suite.');
+    const v = read(repo, 'validation-' + suite + '.json');
+    const head = git(repo.root, ['rev-parse', 'HEAD']).trim();
+    if (!v || v.suite !== suite || v.leaseId !== l.id || v.head !== head ||
+        v.digest !== inputs(repo, suite) || v.passed !== true ||
+        v.pending === true || v.unchanged !== true || v.code !== 0) {
+        throw new Error('Current passing validation required: ' + suite);
+    }
+    return {suite, head, digest:v.digest, at:v.at, code:v.code};
 }

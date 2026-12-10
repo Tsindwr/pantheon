@@ -130,3 +130,5 @@ test('private acceptance is write-once, lease-guarded, sanitized and detects cha
         fs.rmSync(root,{recursive:true,force:true});
     }
 });
+
+import './assignment.test.mjs';

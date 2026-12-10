@@ -414,3 +414,20 @@ Reuse existing leases, validation and checkpoints; introduce no additional
 server, database or recurring worker during AE-B00-04A. Assignment
 lifecycle and interruption recovery are AE-B00-04B; supervised activation
 requires separate owner review in AE-B00-04C.
+
+## AE-D30 - Durable assignment intent and reviewed recovery
+
+Record an operation intent before external execution. Resolve its actual
+provider identifiers and terminal result without replaying pending mutations.
+Persist the event ledger under the existing engineering lease and operation
+lock. Recovery requires distinct session ownership and explicit review;
+an unresolved intent remains unresolved after a session change.
+
+## AE-D31 - Deterministic assignment completion
+
+Require scoped clean commit history, current passing registered validation
+under the active lease and revision, and a preserved private publication
+boundary. Check the expected upstream tracking revision and corroborate
+publication separately. Treat the initial installation as reviewed adoption,
+not retrospective coordinated execution. Preserve the accepted contract
+registry and protocol bytes. Ordinary activation remains disabled.
