@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {build} from "esbuild";
+import {fileURLToPath} from "node:url";
+import {mkdir} from "node:fs/promises";
+const root=fileURLToPath(new URL("../",import.meta.url));
+const dir=fileURLToPath(new URL("../supabase/functions/settle-character-ability/",import.meta.url));
+await mkdir(dir,{recursive:true});
+const result=await build({absWorkingDir:root,entryPoints:["src/application/experience/settlement-handler.ts"],outfile:dir+"rules.mjs",bundle:true,format:"esm",platform:"neutral",target:"es2022",metafile:true,logLevel:"warning"});
+const inputs=Object.keys(result.metafile.inputs).map(x=>x.replaceAll("\\","/"));
+assert.ok(inputs.some(x=>x.includes("packages/abilities/dist/validation.js")));
+assert.ok(inputs.some(x=>x.includes("packages/experience-market/dist/ability-transactions.js")));
+assert.deepEqual(Object.values(result.metafile.outputs).flatMap(x=>x.imports.filter(i=>i.external)),[]);
+assert.ok(inputs.every(x=>!/(?:^|\/)(react|astro)(?:\/|$)|@supabase\/supabase-js|@xyflow\/react/.test(x)));
+console.log("SETTLEMENT_BUNDLE_QUALIFIED="+inputs.length);

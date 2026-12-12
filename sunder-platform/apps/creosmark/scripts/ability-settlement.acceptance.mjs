@@ -115,5 +115,94 @@ try{
  assert.equal(state(personal).revision,6);assert.equal(state(personal).ids.length,1);
  assert.equal(state(personal).balance,1001-2*price);
  console.log("PASS concurrent settlement exactly one winner");
+
+ const third=randomUUID(),fourth=randomUUID(),fifth=randomUUID();
+ await seedAbility(third,true);await seedAbility(fourth,true);await seedAbility(fifth,true);
+ const grantReq=request(personal,null,0,6,third,"grant");
+ const beforeGrant=state(personal);
+ const granted=await settle(owner,grantReq);
+ assert.equal(granted.deltaBeats,0);assert.equal(granted.paidBeats,0);assert.equal(granted.balanceBeats,beforeGrant.balance);
+ assert.equal(sql("SELECT method||'|'||coalesce(paid_beats::text,'-') FROM progression_private.acquisitions WHERE character_id="+q(personal)+" AND ability_id="+q(third)),"grant|-");
+ assert.deepEqual(await settle(owner,grantReq),granted);
+ await assert.rejects(settle(owner,{...grantReq,operation:"purchase"}),e=>e?.code==="P0001");
+ await assert.rejects(settle(owner,request(personal,null,0,7,third,"removal")),e=>e?.code==="P0001");
+ await assert.rejects(settle(owner,request(shared,campaign,1,2,third,"grant")),e=>e?.code==="42501");
+ // Promote the unrelated player to a real non-owner GM, then revoke role.
+ sql("UPDATE public.campaign_members SET role='gm' WHERE campaign_id="+q(campaign)+" AND user_id="+q(player.id));
+ const gmGrantReq=request(shared,campaign,1,2,third,"grant");
+ const gmGrant=await settle(player,gmGrantReq);
+ assert.equal(gmGrant.balanceBeats,1000-2*price);
+ assert.equal(sql("SELECT authority FROM progression_private.receipts WHERE request_id="+q(gmGrantReq.requestId)),"campaign_gm");
+ const gmPurchaseReq=request(shared,campaign,1,3,fourth);
+ const nonOwnerPurchase=await settle(player,gmPurchaseReq);
+ assert.equal(nonOwnerPurchase.balanceBeats,1000-3*price);
+ const delayed=request(shared,campaign,1,4,fifth,"grant");
+ const grantParams={p_actor:player.id,p_character:shared,p_campaign:campaign,p_custody:1,p_revision:4,p_request:delayed.requestId,p_ability:fifth,p_operation:"grant",p_refund:"refund"};
+ const delayedSnapshot=await service.invoke(grantParams);
+ sql("UPDATE public.campaign_members SET role='player' WHERE campaign_id="+q(campaign)+" AND user_id="+q(player.id));
+ await assert.rejects(service.invoke({...grantParams,p_snapshot:delayedSnapshot.snapshot,p_price:0}),e=>e?.code==="42501");
+ await assert.rejects(settle(player,gmGrantReq),e=>e?.code==="42501");
+ assert.equal(state(shared).revision,4);
+ console.log("PASS explicit grants, actual non-owner GM, revocation and replay denial");
+ // Real journal failure after writes: no balance, ability assignment or acquisition may survive.
+ const rollbackReq=request(personal,null,0,7,fourth);
+ const before=state(personal);
+ sql("CREATE FUNCTION progression_private.fixture_reject_settlement_receipt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.request_id="+q(rollbackReq.requestId)+" THEN RAISE EXCEPTION 'fixture_settlement_rollback' USING ERRCODE='P0001'; END IF; RETURN NEW; END; $$; CREATE TRIGGER fixture_reject_settlement_receipt BEFORE INSERT ON progression_private.receipts FOR EACH ROW EXECUTE FUNCTION progression_private.fixture_reject_settlement_receipt();");
+ try{
+  await assert.rejects(settle(owner,rollbackReq),e=>e?.message==="fixture_settlement_rollback");
+  assert.deepEqual(state(personal),before);
+  assert.equal(sql("SELECT count(*) FROM progression_private.acquisitions WHERE character_id="+q(personal)+" AND ability_id="+q(fourth)),"0");
+  assert.equal(sql("SELECT count(*) FROM progression_private.receipts WHERE request_id="+q(rollbackReq.requestId)),"0");
+ }finally{sql("DROP TRIGGER fixture_reject_settlement_receipt ON progression_private.receipts; DROP FUNCTION progression_private.fixture_reject_settlement_receipt();")}
+ const retry=await settle(owner,rollbackReq);assert.equal(retry.revision,8);
+ console.log("PASS forced settlement journal failure rolls back acquisition, balance and revision");
+ // Exercise the actual bundled HTTP handler using real Auth and PostgREST.
+ const {createSettlementHandler}=await import("../supabase/functions/settle-character-ability/rules.mjs");
+ const handler=createSettlementHandler(service);
+ const httpReq=request(personal,null,0,8,fifth,"grant");
+ const response=await handler(new Request("http://localhost/settle",{method:"POST",headers:{authorization:"Bearer "+owner.token,"content-type":"application/json"},body:JSON.stringify(httpReq)}));
+ assert.equal(response.status,200);
+ const body=await response.json();assert.equal(body.receipt.operation,"grant");assert.equal(body.receipt.revision,9);assert.equal(body.receipt.deltaBeats,0);
+ const replayResponse=await handler(new Request("http://localhost/settle",{method:"POST",headers:{authorization:"Bearer "+owner.token,"content-type":"application/json"},body:JSON.stringify(httpReq)}));
+ assert.deepEqual(await replayResponse.json(),body);
+ if(process.env.CM_EXP_EDGE==="1"){
+  const edgeUrl=url+"/functions/v1/settle-character-ability";
+  const edgeAbility=randomUUID();await seedAbility(edgeAbility,true);
+  const edgeIntent=request(personal,null,0,9,edgeAbility,"grant");
+  const edgeHeaders={authorization:"Bearer "+owner.token,apikey:process.env.CM_SEC_RT_ANON,"content-type":"application/json"};
+  const newEdge=await fetch(edgeUrl,{method:"POST",headers:edgeHeaders,body:JSON.stringify(edgeIntent)});
+  assert.equal(newEdge.status,200,"Local Edge gateway grant");
+  const newEdgeBody=await newEdge.json();assert.equal(newEdgeBody.receipt.operation,"grant");assert.equal(newEdgeBody.receipt.revision,10);assert.equal(newEdgeBody.receipt.deltaBeats,0);
+  assert.equal(state(personal).revision,10);
+  const edgeReplay=await fetch(edgeUrl,{method:"POST",headers:edgeHeaders,body:JSON.stringify(edgeIntent)});
+  assert.equal(edgeReplay.status,200);assert.deepEqual(await edgeReplay.json(),newEdgeBody);
+  const invalid=await fetch(edgeUrl,{method:"POST",headers:edgeHeaders,body:JSON.stringify({...edgeIntent,price:0})});
+  assert.equal(invalid.status,400);
+  const edgeRes=await fetch(edgeUrl,{method:"POST",headers:{authorization:"Bearer "+owner.token,apikey:process.env.CM_SEC_RT_ANON,"content-type":"application/json"},body:JSON.stringify(httpReq)});
+  assert.equal(edgeRes.status,200,"Local Edge gateway replay");
+  assert.deepEqual(await edgeRes.json(),body);
+  const denied=await fetch(edgeUrl,{method:"POST",headers:{authorization:"Bearer "+player.token,apikey:process.env.CM_SEC_RT_ANON,"content-type":"application/json"},body:JSON.stringify(httpReq)});
+  assert.equal(denied.status,403,"Edge outsider denial");
+  console.log("CM_EXP_EDGE_RUNTIME_QUALIFIED");
+ }
+ console.log("PASS bundled HTTP handler with actual Auth and REST");
+
+ // The database must recheck publication evidence on commit, not merely the character revision.
+ const driftAbility=randomUUID();await seedAbility(driftAbility,true);
+ const current=state(personal);
+ const driftReq=request(personal,null,0,current.revision,driftAbility);
+ const driftParams={p_actor:owner.id,p_character:personal,p_campaign:null,p_custody:0,p_revision:current.revision,p_request:driftReq.requestId,p_ability:driftAbility,p_operation:"purchase",p_refund:"refund"};
+ const driftSnapshot=await service.invoke(driftParams);
+ // Publication evidence is immutable even to the fixture administrator.
+ const deniedDelete=spawnSync("docker",["exec",db,"psql","-X","-q","-A","-t","-U","postgres","-d","postgres","-v","ON_ERROR_STOP=1","-c","DELETE FROM public.ability_publication_events WHERE ability_id="+q(driftAbility)],{encoding:"utf8",windowsHide:true,timeout:30000});
+ assert.notEqual(deniedDelete.status,0);
+ assert.match(deniedDelete.stderr,/Ability approval audit is immutable/i);
+ assert.equal(sql("SELECT count(*) FROM public.ability_publication_events WHERE ability_id="+q(driftAbility)),"1");
+ const altered=structuredClone(driftSnapshot.snapshot);
+ altered.catalog.find(r=>r.id===driftAbility).publication.digest="0".repeat(64);
+ await assert.rejects(service.invoke({...driftParams,p_snapshot:altered,p_price:price}),e=>e?.message==="progression_snapshot_conflict");
+ assert.deepEqual(state(personal),current);
+ assert.equal(sql("SELECT count(*) FROM progression_private.receipts WHERE request_id="+q(driftReq.requestId)),"0");
+ console.log("PASS immutable publication evidence and altered catalog snapshot denial");
  console.log("CM_EXP_B01_SETTLEMENT_API_QUALIFIED");
 }finally{await Promise.allSettled(Object.values(actors).map(a=>a.c.auth.signOut({scope:"local"})))}

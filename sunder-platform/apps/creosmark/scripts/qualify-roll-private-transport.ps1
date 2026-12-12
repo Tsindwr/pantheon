@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication,[string]$PlaywrightModule,[switch]$DatabaseOnly)
+param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication,[string]$PlaywrightModule,[switch]$DatabaseOnly,[switch]$ExerciseSettlementEdge,[switch]$SettlementOnly)
 # CM-SEC-B05: disposable stack only. No linked project or existing data.
 $ErrorActionPreference='Stop'
 $app=Split-Path $PSScriptRoot -Parent
@@ -51,10 +51,22 @@ port = 55527
 [edge_runtime]
 enabled = false
 '@
+    $excluded='storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor'
+    if($ExerciseSettlementEdge){
+        $cfg=$cfg.Replace("[edge_runtime]`nenabled = false","[edge_runtime]`nenabled = true`ninspector_port = 55528`n[functions.settle-character-ability]`nverify_jwt = true")
+        $cfg=$cfg.Replace("[edge_runtime]`r`nenabled = false","[edge_runtime]`nenabled = true`ninspector_port = 55528`n[functions.settle-character-ability]`nverify_jwt = true")
+        if($cfg -notmatch 'functions\.settle-character-ability'){throw 'Edge fixture config missing'}
+        $destination=Join-Path $fixture 'supabase/functions/settle-character-ability'
+        New-Item -ItemType Directory -Path $destination -Force | Out-Null
+        Copy-Item (Join-Path $app 'supabase/functions/settle-character-ability/index.ts') $destination
+        Copy-Item (Join-Path $app 'supabase/functions/settle-character-ability/rules.mjs') $destination
+        $excluded=$excluded.Replace('edge-runtime,','')
+        $env:CM_EXP_EDGE='1'
+    }
     [IO.File]::WriteAllText((Join-Path $fixture 'supabase/config.toml'),$cfg,[Text.UTF8Encoding]::new($false))
     $env:SUPABASE_INTERNAL_IMAGE_REGISTRY='public.ecr.aws'
     $ErrorActionPreference='Continue'
-    & $SupabaseCli --workdir $fixture start -x storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor *> (Join-Path $fixture 'start.log')
+    & $SupabaseCli --workdir $fixture start -x $excluded *> (Join-Path $fixture 'start.log')
     $started=$LASTEXITCODE
     $ErrorActionPreference='Stop'
     if($started){throw "Fixture startup failed: $started"}
@@ -68,6 +80,7 @@ enabled = false
     $env:CM_SEC_RT_ANON=$status.ANON_KEY
     $env:CM_SEC_RT_SERVICE=$status.SERVICE_ROLE_KEY
     if($SdkPackage){$env:CM_SEC_RT_SDK_PACKAGE=$SdkPackage}
+    if(!$SettlementOnly){
     $tests=Join-Path $app 'supabase/tests/database'
     docker cp $tests "${db}:/tmp/cm-b05-tests"
     if($LASTEXITCODE){throw 'Database test copy failed'}
@@ -97,14 +110,15 @@ enabled = false
     if($LASTEXITCODE){throw 'Custody concurrency failed'}
     & $NodeExe --test (Join-Path $app 'scripts/campaign-creation-concurrency.test.mjs')
     if($LASTEXITCODE){throw 'Campaign creation concurrency failed'}
+    }else{Write-Output 'SETTLEMENT_ONLY_PGTAP_AND_CUSTODY_NOT_RUN'}
     & $NodeExe (Join-Path $app 'scripts/ability-settlement.acceptance.mjs')
     if($LASTEXITCODE){throw 'Ability settlement acceptance failed'}
 
-    if(!$DatabaseOnly){
+    if(!$DatabaseOnly -and !$SettlementOnly){
     & $NodeExe (Join-Path $app 'scripts/roll-private-transport.acceptance.mjs')
     if($LASTEXITCODE){throw 'Realtime acceptance failed'}
     }else{Write-Output 'DATABASE_ONLY_REALTIME_ACCEPTANCE_NOT_RUN'}
-    if($PlaywrightModule -and !$DatabaseOnly){
+    if($PlaywrightModule -and !$DatabaseOnly -and !$SettlementOnly){
         $env:CM_SEC_BROWSER_PLAYWRIGHT=$PlaywrightModule
         & $NodeExe (Join-Path $app 'scripts/cm-sec-browser.acceptance.mjs')
         if($LASTEXITCODE){throw 'Browser acceptance failed'}
@@ -123,7 +137,7 @@ enabled = false
         $ErrorActionPreference='Stop'
     }
 } finally {
-    Remove-Item Env:CM_SEC_RT_URL,Env:CM_SEC_RT_ANON,Env:CM_SEC_RT_SERVICE,Env:CM_SEC_RT_SDK_PACKAGE,Env:ARKPTN04_TEST_DB_CONTAINER,Env:CREOSMARK_TEST_DB_CONTAINER,Env:CM_SEC_BROWSER_PLAYWRIGHT -ErrorAction SilentlyContinue
+    Remove-Item Env:CM_SEC_RT_URL,Env:CM_SEC_RT_ANON,Env:CM_SEC_RT_SERVICE,Env:CM_SEC_RT_SDK_PACKAGE,Env:ARKPTN04_TEST_DB_CONTAINER,Env:CREOSMARK_TEST_DB_CONTAINER,Env:CM_SEC_BROWSER_PLAYWRIGHT,Env:CM_EXP_EDGE -ErrorAction SilentlyContinue
     if($owned){
         $ErrorActionPreference='Continue'
         & $SupabaseCli --workdir $fixture stop --no-backup *> (Join-Path $fixture 'stop.log')

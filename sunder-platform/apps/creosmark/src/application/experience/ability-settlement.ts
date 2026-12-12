@@ -8,16 +8,16 @@ const uuid=(v:unknown):v is string => typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f
 function requireReview():never { throw new Error("Progression catalog or character requires review."); }
 export type SettlementRequest = {
  characterId:string; campaignId:string|null; custodyRevision:number; progressionRevision:number;
- requestId:string; abilityId:string; operation:"purchase"|"removal"; refundPolicy?:"refund"|"forgo";
+ requestId:string; abilityId:string; operation:"purchase"|"removal"|"grant"; refundPolicy?:"refund"|"forgo";
 };
 type NormalizedRequest=Required<SettlementRequest>;
 export function parseSettlementRequest(raw:unknown):NormalizedRequest {
  if(!obj(raw)||Object.keys(raw).some(k=>!["characterId","campaignId","custodyRevision","progressionRevision","requestId","abilityId","operation","refundPolicy"].includes(k))
  ||!uuid(raw.characterId)||!uuid(raw.abilityId)||!uuid(raw.requestId)
  ||(raw.campaignId!==null&&!uuid(raw.campaignId))||!safe(raw.custodyRevision)||!safe(raw.progressionRevision)
- ||raw.progressionRevision===Number.MAX_SAFE_INTEGER||(raw.operation!=="purchase"&&raw.operation!=="removal")
+ ||raw.progressionRevision===Number.MAX_SAFE_INTEGER||(raw.operation!=="purchase"&&raw.operation!=="removal"&&raw.operation!=="grant")
  ||(raw.refundPolicy!==undefined&&raw.refundPolicy!=="refund"&&raw.refundPolicy!=="forgo")
- ||(raw.operation==="purchase"&&raw.refundPolicy==="forgo")) throw new Error("Invalid settlement request.");
+ ||(raw.operation!=="removal"&&raw.refundPolicy==="forgo")) throw new Error("Invalid settlement request.");
  return {characterId:raw.characterId,campaignId:raw.campaignId,custodyRevision:raw.custodyRevision,
  progressionRevision:raw.progressionRevision,requestId:raw.requestId,abilityId:raw.abilityId,
  operation:raw.operation,refundPolicy:raw.refundPolicy??"refund"};
@@ -100,11 +100,11 @@ export async function evaluateSettlement(snapshot:unknown,request:NormalizedRequ
   active.delete(id);visited.add(id);
  }
  for(const id of assigned)verifyPrerequisites(id);
- if(request.operation==="purchase"){
+ if(request.operation==="purchase"||request.operation==="grant"){
   if(assigned.has(request.abilityId))return requireReview();
   verifyPrerequisites(request.abilityId);
   const otherCount=[...assigned].reduce((sum,id)=>sum+catalog.get(id)!.counted,0);
-  const quote=quoteAbilityPurchase({balance,paidCost:target.paid,choiceStatus:"eligible",
+  const quote=quoteAbilityPurchase({balance,paidCost:request.operation==="grant"?{strings:0,beats:0,enhancements:0}:target.paid,choiceStatus:"eligible",
    capacity:{characterLevel:snapshot.level,abilityCountedEnhancements:target.counted,
     otherAbilitiesCountedEnhancements:otherCount,verifiedPerAbilityBonus:0,verifiedTotalBonus:0}});
   if(quote.status!=="ready"||quote.priceBeats===null)throw new Error("Ability purchase is not eligible: "+quote.issues.join(","));
@@ -134,7 +134,7 @@ export async function settleAbilityFromIntent(service:SettlementService,bearer:s
   const r=response.receipt;
   if(r.characterId!==request.characterId||r.requestId!==request.requestId||r.abilityId!==request.abilityId
   ||r.operation!==request.operation||r.revision!==request.progressionRevision+1||r.refundPolicy!==request.refundPolicy
-  ||!safe(r.balanceBeats)||!safe(r.paidBeats)||r.storyPointDelta!==0
+  ||!safe(r.balanceBeats)||!safe(r.paidBeats)||(request.operation==="grant"&&r.paidBeats!==0)||r.storyPointDelta!==0
   ||r.deltaBeats!==(request.operation==="purchase"?-r.paidBeats:request.refundPolicy==="forgo"?0:r.paidBeats))
   throw new Error("Invalid settlement receipt.");
   return r;

@@ -40,3 +40,5 @@ build/
 # B01-07B compiled attestation rules.
 # Regenerate before serving or deploying.
 /supabase/functions/approve-ability/rules.mjs
+# Generated trusted settlement bundle; build before serving.
+/supabase/functions/settle-character-ability/rules.mjs
