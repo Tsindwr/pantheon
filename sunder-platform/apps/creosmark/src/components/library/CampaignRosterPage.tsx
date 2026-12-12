@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CampaignRecord, CharacterSheetSummary } from "../../types/library.ts";
 import CharacterSheetCard from "./CharacterSheetCard.tsx";
 import styles from './CampaignRosterPage.module.css';
@@ -32,6 +32,8 @@ type CampaignRosterPageProps = {
     creatingUnclaimed?: boolean;
     onClaimCharacter?: (characterId: string, expectedRevision: number) => Promise<void>;
     claimingCharacterId?: string | null;
+    onUnclaimCharacter?: (characterId: string, expectedRevision: number) => Promise<void>;
+    unclaimingCharacterId?: string | null;
 };
 
 export default function CampaignRosterPage({
@@ -53,6 +55,8 @@ export default function CampaignRosterPage({
     creatingUnclaimed = false,
     onClaimCharacter,
     claimingCharacterId = null,
+    onUnclaimCharacter,
+    unclaimingCharacterId = null,
 }: CampaignRosterPageProps) {
     const joinCode = campaign.joinCode?.trim().toUpperCase();
     const sheetCount = campaign.characterIds.length;
@@ -63,6 +67,9 @@ export default function CampaignRosterPage({
     const [detachTarget, setDetachTarget] = useState<CharacterSheetSummary | null>(null);
     const [claimTarget, setClaimTarget] = useState<CharacterSheetSummary | null>(null);
     const [claimAttempted, setClaimAttempted] = useState(false);
+    const [unclaimTarget, setUnclaimTarget] = useState<CharacterSheetSummary | null>(null);
+    const [unclaimAttempted, setUnclaimAttempted] = useState(false);
+    const unclaimSubmitting = useRef(false);
     const [activeTab, setActiveTab] = useState<"roster" | "loom" | "gm" | "settings">("roster");
     const [selectorOpen, setSelectorOpen] = useState(false);
     const [selectedCharacterId, setSelectedCharacterId] = useState("");
@@ -160,6 +167,24 @@ export default function CampaignRosterPage({
         } catch {
             // Keep the confirmation open.
             // The data loader provides the visible error.
+        }
+    }
+
+
+    async function handleConfirmUnclaim() {
+        if (!unclaimTarget || !onUnclaimCharacter || unclaimingCharacterId || unclaimSubmitting.current) return;
+        if (!ownedCharacterIds.has(unclaimTarget.id)) return;
+        const revision = unclaimTarget.custodyRevision;
+        if (revision === undefined || !Number.isSafeInteger(revision) || revision < 0) return;
+        unclaimSubmitting.current = true;
+        setUnclaimAttempted(true);
+        try {
+            await onUnclaimCharacter(unclaimTarget.id, revision);
+            setUnclaimTarget(null);
+        } catch {
+            // Keep the confirmation open; never silently retry a custody mutation.
+        } finally {
+            unclaimSubmitting.current = false;
         }
     }
 
@@ -311,6 +336,13 @@ export default function CampaignRosterPage({
                                         : undefined
                                 }
                                 claiming={claimingCharacterId === character.id}
+                                onRequestUnclaim={
+                                    !character.isUnclaimed && isOwner && onUnclaimCharacter &&
+                                    Number.isSafeInteger(character.custodyRevision)
+                                        ? (entry) => { setUnclaimAttempted(false); setUnclaimTarget(entry); }
+                                        : undefined
+                                }
+                                unclaiming={Boolean(unclaimingCharacterId)}
                             />
                         );
                     })}
@@ -495,7 +527,7 @@ export default function CampaignRosterPage({
                                 The character will remain in{" "}
                                 <strong>{campaign.name}</strong>.
                                 Its original creator will still be recorded.
-                                Ownership cannot be reversed from this roster.
+                                As owner, you may later relinquish ownership to campaign custody.
                             </p>
 
                             {claimAttempted && actionError ? (
@@ -521,6 +553,42 @@ export default function CampaignRosterPage({
                                         disabled={Boolean(claimingCharacterId)}
                                 >
                                     {claimingCharacterId ? "Claiming..." : "Confirm"}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            ) : null}
+
+
+            {unclaimTarget && onUnclaimCharacter ? (
+                <div className={styles.modalOverlay}
+                     onKeyDown={(event) => {
+                         if (event.key === "Escape" && !unclaimingCharacterId && !unclaimSubmitting.current) setUnclaimTarget(null);
+                     }}>
+                    <section className={styles.modalPanel} role="dialog" aria-modal="true"
+                             aria-labelledby="unclaim-character-title" aria-describedby="unclaim-character-description">
+                        <header className={styles.modalHeader}>
+                            <h3 id="unclaim-character-title">Return Character to Campaign Custody</h3>
+                        </header>
+                        <div className={styles.modalBody}>
+                            <p id="unclaim-character-description">
+                                Return <strong>{unclaimTarget.name}</strong> to <strong>{campaign.name}</strong>?
+                            </p>
+                            <p>You will relinquish ownership. The character stays in the campaign,
+                                leaves your personal library, and may be claimed by another eligible participant.
+                                Its contents and original creator are retained.</p>
+                            {unclaimAttempted && actionError ? (
+                                <div className={styles.inlineError} role="alert">{actionError}</div>
+                            ) : null}
+                            <div className={styles.modalActions}>
+                                <button type="button" className={styles.secondaryAction}
+                                        onClick={() => setUnclaimTarget(null)}
+                                        disabled={Boolean(unclaimingCharacterId)} autoFocus>Cancel</button>
+                                <button type="button" className={styles.primaryAction}
+                                        onClick={() => void handleConfirmUnclaim()}
+                                        disabled={Boolean(unclaimingCharacterId) || !ownedCharacterIds.has(unclaimTarget.id)}>
+                                    {unclaimingCharacterId ? "Returning..." : "Relinquish Ownership"}
                                 </button>
                             </div>
                         </div>

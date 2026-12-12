@@ -397,3 +397,58 @@ test("repeatable-read direct departure is rejected without state change",{timeou
     assert.equal(await snapshot(f.sheet),[f.a,1,f.c1].join("|"));
     assert.equal(await admin("SELECT count(*) FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.a)),"1");
 });
+
+function inviteCall(f,s,inv,req,revision=0){return "SELECT public.claim_character_with_invitation("+[q(f.c1),q(s),revision,q(inv),q(req)].join(",")+");";}
+async function invite(f,user){
+    const id=randomUUID();
+    await admin("INSERT INTO custody_private.campaign_claim_invitations(id,campaign_id,recipient_user_id,expires_at) VALUES ("+q(id)+","+q(f.c1)+","+q(user)+",clock_timestamp()+interval '1 day');");
+    return id;
+}
+function unclaimCall(f,s,revision){return "SELECT public.custody_unclaim_character("+q(f.c1)+","+q(s)+","+revision+");";}
+test("invited claim wins then member departure returns personal",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f);
+    await as(f.gm,depart(f.c1,f.a));
+    const inv=await invite(f,f.a),req=randomUUID();
+    const r=await raceSql({actor:f.a,first:inviteCall(f,s,inv,req),secondActor:f.gm,second:depart(f.c1,f.a)});
+    assert.equal(r.code,0,r.stderr);
+    assert.equal(await snapshot(s),[f.a,2,"-"].join("|"));
+    assert.equal(await as(f.a,inviteCall(f,s,inv,req)),"1");
+    assert.equal(await admin("SELECT count(*) FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.a)),"0");
+});
+test("revocation wins before invitation claim locks record",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f);await as(f.gm,depart(f.c1,f.a));
+    const inv=await invite(f,f.a);
+    const r=await raceSql({firstAdmin:true,first:"UPDATE custody_private.campaign_claim_invitations SET revoked_at=clock_timestamp() WHERE id="+q(inv)+";",secondActor:f.a,second:inviteCall(f,s,inv,randomUUID())});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_invitation_not_authorized/);
+    assert.equal(await snapshot(s),["-",0,f.c1].join("|"));
+    assert.equal(await admin("SELECT count(*) FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.a)),"0");
+});
+test("competing invitations cannot claim same character or partially activate losing member",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f);
+    await as(f.gm,depart(f.c1,f.a));await as(f.gm,depart(f.c1,f.b));
+    const ia=await invite(f,f.a),ib=await invite(f,f.b);
+    const r=await raceSql({actor:f.a,first:inviteCall(f,s,ia,randomUUID()),secondActor:f.b,second:inviteCall(f,s,ib,randomUUID())});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_character_already_claimed/);
+    assert.equal(await snapshot(s),[f.a,1,f.c1].join("|"));
+    assert.equal(await admin("SELECT count(*) FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.b)),"0");
+    assert.equal(await admin("SELECT count(*) FROM custody_private.campaign_claim_invitations WHERE id="+q(ib)+" AND consumed_at IS NULL"),"1");
+});
+test("unclaim wins before member departure; unclaimed character remains campaign property",{timeout:30000},async()=>{
+    const f=await setup();await as(f.a,call("assign",f.c1,f.sheet,0));
+    const r=await raceSql({actor:f.a,first:unclaimCall(f,f.sheet,1),secondActor:f.gm,second:depart(f.c1,f.a)});
+    assert.equal(r.code,0,r.stderr);assert.equal(await snapshot(f.sheet),["-",2,f.c1].join("|"));
+});
+test("departure wins before unclaim; owner keeps personal character",{timeout:30000},async()=>{
+    const f=await setup();await as(f.a,call("assign",f.c1,f.sheet,0));
+    const r=await raceSql({actor:f.gm,first:depart(f.c1,f.a),secondActor:f.a,second:unclaimCall(f,f.sheet,1)});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_shared_character_not_found/);
+    assert.equal(await snapshot(f.sheet),[f.a,2,"-"].join("|"));
+});
+test("campaign deletion wins before invited claim; no orphan membership or invitation",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f);await as(f.gm,depart(f.c1,f.a));
+    const inv=await invite(f,f.a);
+    const r=await raceSql({actor:f.gm,first:"DELETE FROM public.campaigns WHERE id="+q(f.c1)+";",secondActor:f.a,second:inviteCall(f,s,inv,randomUUID())});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_invitation_not_authorized/);
+    assert.equal(await snapshot(s),"");
+    assert.equal(await admin("SELECT count(*) FROM custody_private.campaign_claim_invitations WHERE id="+q(inv)),"0");
+});

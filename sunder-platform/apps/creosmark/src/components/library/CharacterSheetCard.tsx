@@ -13,6 +13,8 @@ type CharacterSheetCardProps = {
 
     onRequestClaim?: (character: CharacterSheetSummary) => void;
     claiming?: boolean;
+    onRequestUnclaim?: (character: CharacterSheetSummary) => void;
+    unclaiming?: boolean;
 };
 
 export default function CharacterSheetCard({
@@ -24,6 +26,8 @@ export default function CharacterSheetCard({
     showEdit = true,
     onRequestClaim,
     claiming = false,
+    onRequestUnclaim,
+    unclaiming = false,
 }: CharacterSheetCardProps) {
     return (
         <article className={styles.card}>
@@ -70,6 +74,14 @@ export default function CharacterSheetCard({
                             aria-hidden={"true"}
                         />
                         <span>{claiming ? "Claiming..." : "Claim"}</span>
+                    </button>
+                ) : null}
+
+                {onRequestUnclaim ? (
+                    <button type="button" className={styles.actionLinkSecondary}
+                            onClick={() => onRequestUnclaim(character)} disabled={unclaiming}
+                            aria-label={`Return ${character.name} to campaign custody`}>
+                        <span>{unclaiming ? "Returning..." : "Unclaim"}</span>
                     </button>
                 ) : null}
                 {onRequestDetach ? (

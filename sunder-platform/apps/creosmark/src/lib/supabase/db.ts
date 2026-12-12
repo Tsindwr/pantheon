@@ -518,3 +518,47 @@ export async function removeCampaignMember(
     }
     return data;
 }
+
+/** Historical receipt; caller supplies stable request identity. Never retry with a new ID. */
+export async function claimCharacterWithInvitation(
+    campaignId: string, characterId: string, expectedRevision: number,
+    invitationId: string, requestId: string,
+): Promise<number> {
+    await requireUserId();
+    if (![campaignId, characterId, invitationId, requestId].every(id => UUID_PATTERN.test(id))
+        || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+        throw new Error("Invalid invitation claim request.");
+    }
+    const { data, error } = await supabase.rpc("claim_character_with_invitation", {
+        p_campaign_id: campaignId,
+        p_character_sheet_id: characterId,
+        p_expected_revision: expectedRevision,
+        p_invitation_id: invitationId,
+        p_request_id: requestId,
+    });
+    if (error) throw error;
+    if (typeof data !== "number" || !Number.isSafeInteger(data) || data !== expectedRevision + 1) {
+        throw new Error("Invalid invitation claim receipt.");
+    }
+    return data;
+}
+
+export async function unclaimCharacter(
+    campaignId: string, characterId: string, expectedRevision: number,
+): Promise<number> {
+    await requireUserId();
+    if (![campaignId, characterId].every(id => UUID_PATTERN.test(id))
+        || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+        throw new Error("Invalid unclaim request.");
+    }
+    const { data, error } = await supabase.rpc("custody_unclaim_character", {
+        p_campaign_id: campaignId,
+        p_character_sheet_id: characterId,
+        p_expected_revision: expectedRevision,
+    });
+    if (error) throw error;
+    if (typeof data !== "number" || !Number.isSafeInteger(data) || data !== expectedRevision + 1) {
+        throw new Error("Invalid unclaim receipt.");
+    }
+    return data;
+}

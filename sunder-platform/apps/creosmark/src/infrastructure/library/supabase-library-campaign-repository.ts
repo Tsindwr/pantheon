@@ -8,6 +8,8 @@ import {
   joinCampaignByCode,
   removeCharacterFromCampaign,
   removeCampaignMember,
+  claimCharacterWithInvitation,
+  unclaimCharacter,
 } from "../../lib/supabase/db.ts";
 import {
   listCampaignRollEvents,
@@ -82,6 +84,12 @@ export const supabaseLibraryCampaignRepository: LibraryCampaignRepository = {
   },
   async removeCampaignMember(campaignId, userId) {
     return removeCampaignMember(campaignId, userId);
+  },
+  async claimCharacterWithInvitation(campaignId, characterId, expectedRevision, invitationId, requestId) {
+    return claimCharacterWithInvitation(campaignId, characterId, expectedRevision, invitationId, requestId);
+  },
+  async unclaimCharacter(campaignId, characterId, expectedRevision) {
+    return unclaimCharacter(campaignId, characterId, expectedRevision);
   },
   async getCampaignForCharacter(characterSheetId) {
     return getCampaignForCharacter(characterSheetId);

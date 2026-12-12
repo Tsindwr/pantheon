@@ -29,6 +29,7 @@ export default function CampaignRosterFromDb({
     const [detachingCharacterId, setDetachingCharacterId] = useState<string | null>(null);
     const [creatingUnclaimed, setCreatingUnclaimed] = useState(false);
     const [claimingCharacterId, setClaimingCharacterId] = useState<string | null>(null);
+    const [unclaimingCharacterId, setUnclaimingCharacterId] = useState<string | null>(null);
 
     async function loadRosterSnapshot() {
         const [row, characterRows] = await Promise.all([
@@ -295,6 +296,23 @@ export default function CampaignRosterFromDb({
         }
     }
 
+
+    async function handleUnclaimCharacter(characterId: string, expectedRevision: number): Promise<void> {
+        try {
+            setUnclaimingCharacterId(characterId);
+            setActionError(null);
+            await supabaseLibraryCampaignService.unclaimCharacter(campaignId, characterId, expectedRevision);
+            const snapshot = await loadRosterSnapshot();
+            setCampaign(snapshot.campaign);
+            setOwnedCharacters(snapshot.ownedCharacters);
+        } catch (error) {
+            setActionError(error instanceof Error ? error.message : "Unable to confirm unclaim. Refresh the roster before retrying.");
+            throw error;
+        } finally {
+            setUnclaimingCharacterId(null);
+        }
+    }
+
     async function handleGmToolsChange(tools: CampaignGmTools) {
         try {
             const nextTools = await supabaseLibraryCampaignService.updateCampaignGmTools(
@@ -368,6 +386,8 @@ export default function CampaignRosterFromDb({
             creatingUnclaimed={creatingUnclaimed}
             onClaimCharacter={handleClaimCharacter}
             claimingCharacterId={claimingCharacterId}
+            onUnclaimCharacter={handleUnclaimCharacter}
+            unclaimingCharacterId={unclaimingCharacterId}
         />
     );
 }

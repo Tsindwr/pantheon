@@ -42,6 +42,12 @@ export function createLibraryCampaignService(repository: LibraryCampaignReposito
     removeCampaignMember(campaignId: string, userId: string) {
       return repository.removeCampaignMember(campaignId, userId);
     },
+    claimCharacterWithInvitation(campaignId: string, characterId: string, expectedRevision: number, invitationId: string, requestId: string) {
+      return repository.claimCharacterWithInvitation(campaignId, characterId, expectedRevision, invitationId, requestId);
+    },
+    unclaimCharacter(campaignId: string, characterId: string, expectedRevision: number) {
+      return repository.unclaimCharacter(campaignId, characterId, expectedRevision);
+    },
     getCampaignForCharacter(characterSheetId: string) {
       return repository.getCampaignForCharacter(characterSheetId);
     },
