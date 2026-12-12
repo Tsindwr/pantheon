@@ -97,6 +97,9 @@ enabled = false
     if($LASTEXITCODE){throw 'Custody concurrency failed'}
     & $NodeExe --test (Join-Path $app 'scripts/campaign-creation-concurrency.test.mjs')
     if($LASTEXITCODE){throw 'Campaign creation concurrency failed'}
+    & $NodeExe (Join-Path $app 'scripts/ability-settlement.acceptance.mjs')
+    if($LASTEXITCODE){throw 'Ability settlement acceptance failed'}
+
     if(!$DatabaseOnly){
     & $NodeExe (Join-Path $app 'scripts/roll-private-transport.acceptance.mjs')
     if($LASTEXITCODE){throw 'Realtime acceptance failed'}
