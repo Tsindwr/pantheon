@@ -31,40 +31,17 @@ export default function RollHistoryDrawer({
     const [errorText, setErrorText] = useState<string | null>(null);
 
     useEffect(() => {
+        setItems([]);
+        setErrorText(null);
+        setLoading(false);
         if (!open || !campaign) return;
-
-        let cancelled = false;
-
-        async function load() {
-            if (!campaign) return;
-            try {
-                setLoading(true);
-                setErrorText(null);
-                const rows = await supabaseLibraryCampaignService.listCampaignRollEvents(campaign.id, 100);
-                if (cancelled) return;
-                setItems(rows);
-            } catch (error) {
-                if (cancelled) return;
-                setErrorText(error instanceof Error ? error.message : "Failed to load roll history.");
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        }
-
-        load();
-
-        const unsubscribe = supabaseLibraryCampaignService.subscribeToCampaignRollEvents(campaign.id, (item) => {
-            setItems((current) => {
-                if (current.some((entry) => entry.id === item.id)) return current;
-                return [...current, item];
-            });
-        });
-
-        return () => {
-            cancelled = true;
-            unsubscribe();
-        };
-    }, [open, campaign]);
+        setLoading(true);
+        return supabaseLibraryCampaignService.subscribeToCampaignRollEvents(
+            campaign.id,
+            rows => { setItems(rows); setErrorText(null); setLoading(false); },
+            error => { setItems([]); setErrorText(error instanceof Error ? error.message : "Failed to load roll history."); setLoading(false); },
+        );
+    }, [open, campaign?.id]);
 
     if (!open) return null;
 
@@ -82,7 +59,7 @@ export default function RollHistoryDrawer({
             {errorText ? <div className={styles.state}>Error: {errorText}</div> : null}
 
             <div className={styles.feed}>
-                    {items.map((item) => (
+                    {items.filter(item => item.campaignId === campaign?.id).map((item) => (
                         <article key={item.id} className={styles.card}>
                             <div className={styles.cardTop}>
                                 <strong>{item.characterName}</strong>

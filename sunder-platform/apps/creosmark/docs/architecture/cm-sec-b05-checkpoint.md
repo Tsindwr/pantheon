@@ -1,0 +1,33 @@
+# CM-SEC-B05 — Secure roll transport checkpoint
+
+Date: 2026-12-12
+Branch: fix/creosmark-custody-security-b01
+Predecessor: eabe9db967ff4f669c9d52ad4577c3ad9e68ce79
+Authority: CM-ARK-R02; SAOA × CM CI Ownership Resolution. No new product policy.
+
+## Implementation
+
+- Migration 20261212175017_cm_sec_private_roll_transport.sql removes direct roll_events membership from supabase_realtime when present and fails closed on unexpected publications or missing Realtime prerequisites. No unrelated publication changes. Rejected candidate remains in supabase/plans for historical reproduction only.
+- Recipient-specific private topic cm-roll:v1:<campaign UUID>:<recipient UUID>. Restrictive SELECT and INSERT policies protect the namespace even alongside broader permissive policies. SELECT requires current membership and actor's exact topic; INSERT denied for client roles. Existing roll RLS stays authoritative.
+- Private trigger uses shared campaign fence and current membership rows locked FOR SHARE to derive recipients for INSERT and DELETE; Self author only, GM author/current GMs, Everyone current members. No roll details or IDs in application payload. Empty JSON refresh notification; Realtime adds its own transport message UUID, verified distinct from roll identifiers.
+- Server selects recipients for each change rather than relying on cached channel authorization. Existing roll insert/delete permissions unchanged. No guarantee of recall of already delivered/queued notifications or data already viewed; authoritative history retrieval always checks current RLS. No broad change to Realtime's public access setting or built-in function grants.
+- Client replaces visible history with current authorized snapshot, not event payloads. Newest 100 rolls retrieved using deterministic descending timestamp/ID query then reversed for chronological display. Initial/connect/reconnect refresh, 15-second periodic reconciliation while history consumers mounted, identity invalidation, stale response suppression, error clearing, shared channel reference counting and cleanup. Both history interfaces integrated. Periodic fallback deliberately trades small read load for recovery from missed events and membership changes. No extra gameplay authorization gate.
+- Realtime prerequisites require a full-stack qualification. Historical raw PostgreSQL runner is explicitly frozen at B04 because its 17.6.1.054 image lacks realtime.send/messages. Historical rejected publication diagnostic similarly freezes migrations at B04, preserving its purpose. Full-stack runner exercises current migrations and all database/concurrency tests with exact disposable container and ports.
+
+## New qualification
+
+Full Supabase local fixture cmsecb05rt, ports 55521/55522, CLI 2.122.0, Node 24.14.1, SDK from existing installed app, Realtime 2.147.1, PostgreSQL 17.11.0.006, GoTrue 2.197.0, PostgREST 16.5, Kong 2.8.1. Fresh fixture applied transport migration successfully. Final fixture deliberately copied rejected publication candidate into temporary migrations before replacement; catalog confirmed no roll_events membership in any publication. All 348/348 pgTAP assertions (14 suites), 22/22 custody scenarios and five campaign creation races passed (Node reports 6 including parent). Actual private Broadcast adversarial qualification passed.
+
+Verified: explicit denied private joins for anonymous, outsider, wrong recipient and nonmember; positive Everyone/Self/GM/GM-self delivery; independent campaign positive controls; history visibility; public/private channel separation; private WebSocket client send returned error; deleted Self/GM rolls did not expose identifiers through CDC; notification envelope UUIDs verified in realtime.messages and not roll_events; GM promotion/demotion on a live channel; authorized reconnect; live membership departure and denied subsequent join; revoked user still receives authorized other-campaign notifications. Direct client-role SQL realtime.send returned exit 0 but committed no forged message and delivered none (effect-based check). Public twin send could not affect private recipients. Final marker CM_SEC_B05_PRIVATE_TRANSPORT_QUALIFIED.
+
+Source regressions: 65/65 targeted Node assertions passed, including first seven transport tests; four additional SDK-boundary lifecycle tests passed in a subsequent 11/11 transport suite run (do not double-count seven overlapping tests). Total distinct targeted assertions 69. Read-only temporary TypeScript resolver reused installed package, removed after execution. No full app typecheck or browser acceptance.
+
+Intermediate fixture attempts: first stopped on public/private topic reuse in same SDK instance; separate client corrected harness. Second stopped on strict empty-payload expectation because Realtime adds envelope id; third verified envelope, demotion and revocation but direct SQL exit-status assumption was incorrect. Final run verifies actual persistent and delivery effects instead of exit status. Raw DB runner failed on missing Realtime prerequisite and removed fixture; explicit historical runner and full-stack qualification address this. All changes confined to CM-owned app paths.
+
+## CI ownership and readiness
+
+Engineering Checks #81 (49002736442): 479/482 passed, three inherited CM-ABIL pricing attestation failures. SAOA confirmed same failures in baseline #80 and unchanged relevant files. Engineering Checks #82 (49003803996, job 150726505028, eabe9db9): 486/489 passed, same three failures at scripts/ability-approval/pricing-attestation.test.mjs:63,93,179. All seven B04 assertions passed; static build skipped. CM-ABIL owns repair. No duplicate changes or weakened assertions. Coordinate exact qualified correction revision when available. Aggregate branch qualification remains FAILED/OUTSTANDING, regardless of isolated CM-SEC qualification.
+
+## Remaining gates
+
+B06 integrated browser, full source/typecheck/build, hosted configuration and existing data preflight (read-only review with explicit authorization); qualify current Supabase service versions, public/private settings, existing policy inventory and migration prerequisites before any deployment. Assess roll write authority recheck under campaign fences and stale UI state, replay/delayed notification metadata, fanout/read load, and migration rollback strategy. B04 invitation issuance/delivery still deferred. CM-EXP progression and Loom transaction foundation next after integration boundary. No hosted access/mutations, deployments, protected merges, credentials or automation changes. Original CM-ABIL and ARK-PTN worktrees untouched.

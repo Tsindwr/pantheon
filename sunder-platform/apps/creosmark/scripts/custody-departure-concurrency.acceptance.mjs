@@ -10,7 +10,7 @@ const container =
 
 // Never accept an arbitrary remote database connection.
 // This harness only addresses a local Supabase Docker container.
-if (container !== "supabase_db_cm_sec_b02") {
+if (!["supabase_db_cm_sec_b02","supabase_db_cmsecb05rt"].includes(container)) {
     throw new Error(
         "B22 only accepts a local Supabase database container name.",
     );
@@ -252,6 +252,16 @@ SELECT EXISTS (
 // This fixture reuses the established B22 psql session/blocking approach.
 // Never target the active Creosmark container or a hosted database.
 async function verifyFixture() {
+    if(container==="supabase_db_cmsecb05rt"){
+        const port=await docker(["port",container,"5432/tcp"]);
+        assert.equal(port.code,0,port.stderr);
+        assert.match(port.stdout,/:55522\b/);
+        const gateway=await docker(["port","supabase_kong_cmsecb05rt","8000/tcp"]);
+        assert.equal(gateway.code,0,gateway.stderr);
+        assert.match(gateway.stdout,/:55521\b/);
+        return;
+    }
+
     const result = await docker(["inspect","--format","{{json .Config.Labels}}",container]);
     assert.equal(result.code,0,result.stderr);
     assert.equal(JSON.parse(result.stdout)["cmsec.fixture"],"b02");

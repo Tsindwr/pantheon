@@ -100,9 +100,10 @@ export function createLibraryCampaignService(repository: LibraryCampaignReposito
     },
     subscribeToCampaignRollEvents(
       campaignId: string,
-      onInsert: Parameters<LibraryCampaignRepository["subscribeToCampaignRollEvents"]>[1],
+      onSnapshot: Parameters<LibraryCampaignRepository["subscribeToCampaignRollEvents"]>[1],
+      onError: Parameters<LibraryCampaignRepository["subscribeToCampaignRollEvents"]>[2],
     ) {
-      return repository.subscribeToCampaignRollEvents(campaignId, onInsert);
+      return repository.subscribeToCampaignRollEvents(campaignId, onSnapshot, onError);
     },
   };
 }

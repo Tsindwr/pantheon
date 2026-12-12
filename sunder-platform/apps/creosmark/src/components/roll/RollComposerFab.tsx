@@ -176,49 +176,24 @@ export default function RollComposerFab({
   }, [open]);
 
   useEffect(() => {
+    setRollHistoryItems([]);
+    setRollHistoryError(null);
+    setRollHistoryLoading(false);
     if (!open || trayView !== "campaign" || !campaign) return;
-
-    let cancelled = false;
-
-    async function load() {
-      if (!campaign) return;
-      try {
-        setRollHistoryLoading(true);
-        setRollHistoryError(null);
-        const rows = await supabaseLibraryCampaignService.listCampaignRollEvents(
-          campaign.id,
-          100,
-        );
-        if (cancelled) return;
-        setRollHistoryItems(rows);
-      } catch (error) {
-        if (cancelled) return;
-        setRollHistoryError(
-          error instanceof Error ? error.message : "Failed to load roll history.",
-        );
-      } finally {
-        if (!cancelled) setRollHistoryLoading(false);
-      }
-    }
-
-    load();
-
-    const unsubscribe = supabaseLibraryCampaignService.subscribeToCampaignRollEvents(
+    setRollHistoryLoading(true);
+    return supabaseLibraryCampaignService.subscribeToCampaignRollEvents(
       campaign.id,
-      (item) => {
-        if (!canShowRollEvent(item, campaign, currentUserId)) return;
-
-        setRollHistoryItems((current) => {
-          if (current.some((entry) => entry.id === item.id)) return current;
-          return [...current, item];
-        });
+      rows => {
+        setRollHistoryItems(rows.filter(item => canShowRollEvent(item, campaign, currentUserId)));
+        setRollHistoryError(null);
+        setRollHistoryLoading(false);
+      },
+      error => {
+        setRollHistoryItems([]);
+        setRollHistoryError(error instanceof Error ? error.message : "Failed to load roll history.");
+        setRollHistoryLoading(false);
       },
     );
-
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
   }, [campaign, currentUserId, open, trayView]);
 
   const selectedPotential = useMemo(
@@ -407,7 +382,7 @@ export default function RollComposerFab({
                 ) : null}
 
                 <div className={styles.chatFeed}>
-                  {rollHistoryItems.map((item) => {
+                  {rollHistoryItems.filter(item => item.campaignId === campaign?.id && canShowRollEvent(item, campaign, currentUserId)).map((item) => {
                     const isSent = currentUserId === item.authorUserId;
 
                     return (

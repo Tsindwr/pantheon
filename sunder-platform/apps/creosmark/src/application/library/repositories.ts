@@ -60,6 +60,7 @@ export type LibraryCampaignRepository = {
   listCampaignRollEvents(campaignId: string, limit?: number): Promise<RollFeedItem[]>;
   subscribeToCampaignRollEvents(
     campaignId: string,
-    onInsert: (item: RollFeedItem) => void,
+    onSnapshot: (items: RollFeedItem[]) => void,
+    onError: (error: unknown) => void,
   ): () => void;
 };

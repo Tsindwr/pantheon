@@ -19,7 +19,8 @@ if($help -notmatch '--no-backup'){throw 'Cleanup option unavailable'}
 try {
     New-Item -ItemType Directory -Path (Join-Path $fixture 'supabase/migrations') -Force | Out-Null
     $owned=$true
-    Copy-Item (Join-Path $app 'supabase/migrations/*.sql') (Join-Path $fixture 'supabase/migrations')
+    # Historical rejected publication diagnostic is frozen at B04.
+    Get-ChildItem (Join-Path $app 'supabase/migrations/*.sql') | Where-Object {$_.Name -le '20261212172253_cm_sec_invitation_claim_unclaim.sql'} | Copy-Item -Destination (Join-Path $fixture 'supabase/migrations')
     Copy-Item (Join-Path $app 'supabase/plans/20261212165710_roll_events_realtime_publication.sql') (Join-Path $fixture 'supabase/migrations')
     $cfg=@'
 project_id = "cmsecb01rt"

@@ -127,7 +127,7 @@ export const supabaseLibraryCampaignRepository: LibraryCampaignRepository = {
   async listCampaignRollEvents(campaignId, limit) {
     return listCampaignRollEvents(campaignId, limit);
   },
-  subscribeToCampaignRollEvents(campaignId, onInsert) {
-    return subscribeToCampaignRollEvents(campaignId, onInsert);
+  subscribeToCampaignRollEvents(campaignId, onSnapshot, onError) {
+    return subscribeToCampaignRollEvents(campaignId, onSnapshot, onError);
   },
 };

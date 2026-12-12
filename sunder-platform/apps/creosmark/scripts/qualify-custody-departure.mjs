@@ -48,7 +48,8 @@ try{
  invoke('cp',migrations,container+':/tmp/ark-migrations');
  invoke('cp',tests,container+':/tmp/ark-tests');
  const files=dir=>readdirSync(dir).filter(f=>f.endsWith('.sql')).sort();
- for(const f of files(migrations)){
+ // Historical database-only fixture lacks Realtime service migrations. B05 full-stack runner covers current schema.
+ for(const f of files(migrations).filter(f=>f<="20261212172253_cm_sec_invitation_claim_unclaim.sql")){
   requireSuccess(psql('-f','/tmp/ark-migrations/'+f),'migration '+f);
   console.log('APPLIED '+f);
  }
@@ -68,7 +69,7 @@ try{
  const campaign=run(process.execPath,['--test',join(root,'scripts','campaign-creation-concurrency.test.mjs')],
   {cwd:root,env:{...process.env,CREOSMARK_TEST_DB_CONTAINER:container}});
  console.log(requireSuccess(campaign,'Campaign concurrency'));
- console.log('CM_SEC_B02_DB_QUALIFIED');
+ console.log('CM_SEC_B04_HISTORICAL_DB_QUALIFIED');
 }finally{
  if(owned){confirm();invoke('rm','-f','-v',container);console.log('FIXTURE_REMOVED');}
 }
