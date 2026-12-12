@@ -40,24 +40,73 @@ async function checkStatus(
         `Expected ${expected}, received ` +
         `${response.status}: ${body}`,
     );
+
+    return body;
 }
 
 test(
     "Attestation supports CORS preflight",
     async () => {
-        await checkStatus(
-            await request("OPTIONS"),
-            204,
+        const response = await request("OPTIONS");
+
+        await checkStatus(response, 204);
+
+        assert.match(
+            response.headers.get(
+                "access-control-allow-methods",
+            ) ?? "",
+            /POST/,
+        );
+
+        assert.match(
+            response.headers.get(
+                "access-control-allow-headers",
+            ) ?? "",
+            /authorization/i,
         );
     },
 );
 
 test(
-    "Attestation rejects unsupported methods",
+    "Gateway rejects GET without authentication",
     async () => {
         await checkStatus(
             await request("GET"),
+            401,
+        );
+    },
+);
+
+test(
+    "Handler rejects GET after gateway authentication",
+    async (t) => {
+        const gatewayJwt =
+            process.env.CREOSMARK_TEST_GATEWAY_JWT;
+
+        if (!gatewayJwt) {
+            t.skip(
+                "Set CREOSMARK_TEST_GATEWAY_JWT " +
+                "to a valid local gateway JWT.",
+            );
+            return;
+        }
+
+        const response = await request(
+            "GET",
+            undefined,
+            `Bearer ${gatewayJwt}`,
+        );
+
+        const body = await checkStatus(
+            response,
             405,
+        );
+
+        const parsed = JSON.parse(body);
+
+        assert.equal(
+            parsed.code,
+            "METHOD_NOT_ALLOWED",
         );
     },
 );

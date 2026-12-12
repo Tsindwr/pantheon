@@ -1,32 +1,12 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from "npm:@supabase/supabase-js@2.99.1";
 import {
     assessPersistedAbilityForPublication,
     preparePricingExceptionAttestation,
-} from "../approve-ability/rules.mjs";
+} from "./rules.mjs";
+import { parseAttestationRequest } from "./request.ts";
+import type { AttestationParseResult } from "./request.ts";
 
 const MAX_REQUEST_BYTES = 8192;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
-
-type AttestationRequest = {
-    abilityId: string;
-    expectedRevision: number;
-    requestId: string;
-    nodeId: string;
-    kind: "common_basis" | "modifier_override";
-    justification: string;
-    evidence: string | null;
-};
-
-const REQUEST_KEYS = new Set([
-    "abilityId",
-    "expectedRevision",
-    "requestId",
-    "nodeId",
-    "kind",
-    "justification",
-    "evidence",
-]);
 
 function headers(): HeadersInit {
     return {
@@ -56,50 +36,6 @@ function isRecord(
         typeof value === "object" &&
         !Array.isArray(value)
     );
-}
-
-function parseRequest(input: unknown): AttestationRequest | null {
-    if (!isRecord(input)) return null;
-
-    if (Object.keys(input).some((key) => !REQUEST_KEYS.has(key)))
-        return null;
-
-    if (
-        typeof input.abilityId !== "string" ||
-        !UUID.test(input.abilityId) ||
-        typeof input.requestId !== "string" ||
-        !UUID.test(input.requestId) ||
-        !Number.isSafeInteger(input.expectedRevision) ||
-        (input.expectedRevision as number) < 1 ||
-        typeof input.nodeId !== "string" ||
-        input.nodeId.length < 1 ||
-        input.nodeId.length > 256
-    )
-        return null;
-
-    if (input.kind !== "common_basis" && input.kind !== "modifier_override")
-        return null;
-
-    if (typeof input.justification !== "string" || input.justification.length > 2000)
-        return null;
-
-    if (
-        input.evidence !== undefined && input.evidence !== null &&
-        (
-            typeof input.evidence !== "string" || input.evidence.length > 2000
-        )
-    )
-        return null;
-
-    return {
-        abilityId: input.abilityId,
-        requestId: input.requestId,
-        expectedRevision: input.expectedRevision as number,
-        nodeId: input.nodeId,
-        kind: input.kind,
-        justification: input.justification,
-        evidence: typeof input.evidence === "string" ? input.evidence : null,
-    };
 }
 
 function databaseError(error: {
@@ -182,19 +118,24 @@ Deno.serve(async (request: Request) => {
         });
     }
 
-    let input: AttestationRequest | null;
+    let parsed: AttestationParseResult;
 
     try {
         const raw = await request.text();
 
-        if (new TextEncoder().encode(raw).byteLength > MAX_REQUEST_BYTES) {
+        if (
+            new TextEncoder().encode(raw).byteLength >
+            MAX_REQUEST_BYTES
+        ) {
             return json(413, {
                 error: "Request exceeds the size limit.",
                 code: "REQUEST_TOO_LARGE",
             });
         }
 
-        input = parseRequest(JSON.parse(raw));
+        parsed = parseAttestationRequest(
+            JSON.parse(raw),
+        );
     } catch {
         return json(400, {
             error: "Malformed JSON request.",
@@ -202,12 +143,16 @@ Deno.serve(async (request: Request) => {
         });
     }
 
-    if (!input) {
+    if (!parsed.ok) {
         return json(400, {
-            error: "Invalid attestation request.",
+            error:
+                `Invalid attestation request: ${parsed.field}.`,
             code: "INVALID_REQUEST",
+            field: parsed.field,
         });
     }
+
+    const input = parsed.value;
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -324,7 +269,7 @@ Deno.serve(async (request: Request) => {
         }
 
         // Derive the exact subject and price from the saved document, not from browser state.
-        const prepared = await preparePricingExceptionattestation(
+        const prepared = await preparePricingExceptionAttestation(
             row.ability_json,
             {
                 nodeId: input.nodeId,
@@ -334,11 +279,18 @@ Deno.serve(async (request: Request) => {
             },
         );
 
-        if (!prepared.ok) {
+        if (!("attestation" in prepared)) {
             return json(422, {
                 error: prepared.message,
                 code: prepared.code,
             });
+        }
+
+        if (prepared.ok !== true) {
+            return json(500, {
+                error: "Invalid attestation preparation result.",
+                code: "INVALID_PREPARATION_RESULT",
+            })
         }
 
         if (prepared.attestation.contentDigest !== assessment.contentDigest) {
