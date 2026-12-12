@@ -12,7 +12,9 @@
     "scripts":  {
                     "check":  "tsc -p tsconfig.json",
                     "test":  "node --test artifact.test.mjs probe.test.mjs",
-                    "verify":  "node verify-artifacts.mjs"
+                    "verify":  "node verify-artifacts.mjs",
+                    "test:creosmark:publication":  "node --test creosmark-publication-profile.test.mjs",
+                    "test:creosmark:db":  "node qualify-creosmark-db.mjs"
                 },
     "devDependencies":  {
                             "typescript":  "5.9.3"

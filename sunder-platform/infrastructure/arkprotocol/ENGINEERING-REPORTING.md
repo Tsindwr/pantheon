@@ -1,0 +1,13 @@
+# Engineering Execution & Batch Reporting Protocol
+
+Owner instruction, 2026-12-11. Applies throughout ARK-PTN in addition to existing authority restrictions and Desktop Commander protocol.
+
+Each authorized batch is a cohesive cycle: inspect actual repository and implementation, establish objective and acceptance, implement, compile/test/validate, diagnose and correct, regress, persist evidence, commit scoped changes when authorized, update roadmap, report. Prioritize unblocked work; resolve ordinary uncertainties through inspection and experimentation. Escalate only consequential product/security policy decisions, unresolved architecture conflicts or operations outside authorization. No artificial release or production authority.
+
+Conserve Desktop Commander requests through consolidated commands, verified device/path reuse, minimal polling and preservation of unrelated work. Count attempted requests locally, distinguish estimate from provider metering. Coordinate owners and use actual worktree state, not stale summaries. Report meaningful progress during development and verified partial results when available; no premature success.
+
+Substantive reports use A–H: batch identity and precise completion status; architectural objective and before/after; implementation results and consequential interfaces; actual validation metrics and scenario outcomes (separate synthetic/unit/real integration and historical evidence, no double counts); repository checkpoint with exact revisions, commit, files, worktree, remote/deployment; decisions, assumptions, defects, limitations, unverified work and approval restrictions; updated stable roadmap; next actionable increment and acceptance. Professional restrained visuals where useful, no decorative complexity or invented percentages.
+
+Maintain authoritative roadmap/checkpoints in repository or approved knowledge system. Resume by reconciling actual state. Preserve explicit ownership and produce editable standalone handoffs when coordination is necessary (baseline, paths, revisions, implementation, qualification, contracts, requirements, boundaries, restrictions and next authorized work). Practical completion, architectural coherence, security, maintainability and empirical evidence take precedence over infrastructure expansion; centralize reusable implementation without centralizing custody or authority.
+
+Owner refinement: prefer complete parent batches within a substantial authorized session. Treat subdivisions as internal milestones and continue through unblocked increments; preserve precise qualification and escalation boundaries rather than ending after every sub-batch.

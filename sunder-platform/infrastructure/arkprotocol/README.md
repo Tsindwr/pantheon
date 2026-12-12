@@ -19,3 +19,9 @@ For a prepopulated pnpm store, add --offline to install. The archived ArkProtoco
 See DOMAIN-RECONCILIATION.md for the evidence classification and integration limits. Proof verification is not admission or dispatch: a proof may verify repeatedly, so replay prevention and revocation fencing must be part of the existing consumer transaction/ownership boundary. This fixture signs synthetic claims directly only to test the installed verifier. It is not an implementation of trusted issuance or durable admission.
 
 No shared adapter, scheduler, production keys or Supabase integration is introduced.
+
+## Creosmark qualification (04A–D)
+
+Separate branch from maintenance. Read CREOSMARK-INSPECTION.md, CREOSMARK-HANDOFF.md, CHECKPOINT.md and ROADMAP.md. Stage pinned archives and install this workspace as before. For publication profile tests, install the parent workspace normally with frozen lockfile and build core, experience-market and abilities using their existing scripts; run Node 24 --test creosmark-publication-profile.test.mjs. The profile is synthetic verification only, not a runtime gateway.
+
+Run Node 24 qualify-creosmark-db.mjs to create and remove a disposable network-isolated PostgreSQL container (requires already available Supabase postgres:17.6.1.054 image). It applies repository migrations, checks all pgTAP plans, then executes custody and campaign races. Never point it at the live local container or hosted database. Review the two separate security correction commits before integration or deployment. No actual hosted qualification.
