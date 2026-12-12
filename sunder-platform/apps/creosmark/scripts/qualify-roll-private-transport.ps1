@@ -69,7 +69,10 @@ enabled = false
     & $SupabaseCli --workdir $fixture start -x $excluded *> (Join-Path $fixture 'start.log')
     $started=$LASTEXITCODE
     $ErrorActionPreference='Stop'
-    if($started){throw "Fixture startup failed: $started"}
+    if($started){
+        Get-Content (Join-Path $fixture 'start.log') | Where-Object {$_ -match 'ERROR:|SQLSTATE|syntax error|At statement:|Applying migration|failed to start' -and $_ -notmatch 'password|secret|token|key=|authorization'} | Select-Object -Last 12
+        throw "Fixture startup failed: $started"
+    }
     Write-Output 'FIXTURE_STARTED'
     docker ps --filter "name=$id" --format '{{.Names}} {{.Image}}'
     $ErrorActionPreference='Continue'

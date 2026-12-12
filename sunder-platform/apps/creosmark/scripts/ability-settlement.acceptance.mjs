@@ -205,4 +205,6 @@ try{
  assert.equal(sql("SELECT count(*) FROM progression_private.receipts WHERE request_id="+q(driftReq.requestId)),"0");
  console.log("PASS immutable publication evidence and altered catalog snapshot denial");
  console.log("CM_EXP_B01_SETTLEMENT_API_QUALIFIED");
+ const {runAwardAcceptance}=await import("./progression-awards.acceptance.mjs");
+ await runAwardAcceptance({sql,q,ok,actors,campaign});
 }finally{await Promise.allSettled(Object.values(actors).map(a=>a.c.auth.signOut({scope:"local"})))}

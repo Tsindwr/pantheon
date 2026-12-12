@@ -54,7 +54,7 @@ try{
   console.log('APPLIED '+f);
  }
  let total=0;
- for(const f of files(tests).filter(f=>!["roll_write_authority_test.sql","progression_foundation_test.sql"].includes(f))){
+ for(const f of files(tests).filter(f=>!["roll_write_authority_test.sql","progression_foundation_test.sql","progression_awards_test.sql"].includes(f))){
   const output=requireSuccess(psql('-At','-f','/tmp/ark-tests/'+f),'test '+f);
   const plan=[...output.matchAll(/^1\.\.(\d+)\s*$/gm)];
   const passed=[...output.matchAll(/^ok /gm)].length;

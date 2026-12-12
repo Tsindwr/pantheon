@@ -1,0 +1,92 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SELECT plan(54);
+INSERT INTO auth.users(id,email) VALUES ('6e130000-0000-4000-8000-000000000001','aw-owner@example.invalid'),('6e130000-0000-4000-8000-000000000002','aw-player@example.invalid'),('6e130000-0000-4000-8000-000000000003','aw-campaign-owner@example.invalid'),('6e130000-0000-4000-8000-000000000004','aw-gm@example.invalid');
+INSERT INTO public.campaigns(id,owner_id,name) VALUES ('6e130000-0000-4000-8000-000000000010','6e130000-0000-4000-8000-000000000003','Award fixture');
+INSERT INTO public.campaign_members(campaign_id,user_id,role) VALUES ('6e130000-0000-4000-8000-000000000010','6e130000-0000-4000-8000-000000000001','player'),('6e130000-0000-4000-8000-000000000010','6e130000-0000-4000-8000-000000000002','player'),('6e130000-0000-4000-8000-000000000010','6e130000-0000-4000-8000-000000000003','gm'),('6e130000-0000-4000-8000-000000000010','6e130000-0000-4000-8000-000000000004','gm');
+INSERT INTO public.character_sheets(id,owner_id,created_by_user_id,name,sheet_json,ability_ids) VALUES
+('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000001','6e130000-0000-4000-8000-000000000001','Personal','{"experience":{"beats":0,"strings":0,"milestones":0,"zeniths":0},"abilityIds":[],"goals":[{"id":"minor-1","title":"Minor","tier":"minor","reward":"string"},{"id":"major-1","title":"Major","tier":"major","reward":"milestone","completed":false},{"id":"heroic-1","title":"Heroic","tier":"heroic","reward":"zenith"},{"id":"old-major","title":"Legacy completed","tier":"major","reward":"milestone","completed":true},{"id":"flaw-1","title":"Flaw","tier":"flaw","reward":"flavor"},{"id":"bad","title":"Bad reward","tier":"minor","reward":"zenith"}]}','{}'),
+('6e130000-0000-4000-8000-000000000022','6e130000-0000-4000-8000-000000000001','6e130000-0000-4000-8000-000000000001','Shared','{"experience":{"beats":0,"strings":0,"milestones":0,"zeniths":0},"abilityIds":[],"goals":[{"id":"minor-1","title":"Minor","tier":"minor","reward":"string"},{"id":"major-1","title":"Major","tier":"major","reward":"milestone","completed":false},{"id":"heroic-1","title":"Heroic","tier":"heroic","reward":"zenith"},{"id":"old-major","title":"Legacy completed","tier":"major","reward":"milestone","completed":true},{"id":"flaw-1","title":"Flaw","tier":"flaw","reward":"flavor"},{"id":"bad","title":"Bad reward","tier":"minor","reward":"zenith"}]}','{}');
+INSERT INTO public.campaign_character_sheets(campaign_id,character_sheet_id) VALUES ('6e130000-0000-4000-8000-000000000010','6e130000-0000-4000-8000-000000000022');
+UPDATE public.character_sheets SET custody_revision=1 WHERE id='6e130000-0000-4000-8000-000000000022';
+INSERT INTO public.campaign_looms(campaign_id) VALUES ('6e130000-0000-4000-8000-000000000010') ON CONFLICT DO NOTHING;
+SELECT progression_private.enroll(id,custody_revision,sheet_json,ability_ids) FROM public.character_sheets WHERE id IN ('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000022');
+SELECT ok(NOT has_table_privilege('service_role','progression_private.verified_tests','INSERT'),'Service role cannot manufacture Test evidence');
+SELECT ok(NOT has_table_privilege('authenticated','progression_private.goal_claims','UPDATE'),'Browser cannot change Goal claims directly');
+SELECT ok(NOT has_function_privilege('anon','public.transact_goal_claim(uuid,uuid,bigint,bigint,uuid,text,text,uuid)','EXECUTE'),'Anonymous Goal access denied');
+SELECT ok(NOT has_function_privilege('service_role','public.consume_verified_test_award(uuid,uuid,bigint,bigint,uuid,uuid)','EXECUTE'),'Service role cannot consume as arbitrary actor');
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000001';
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,0,'6e130000-0000-4000-8000-000000000101','minor-1','submit',NULL)->>'status'),'pending','Minor submission pending');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,0,'6e130000-0000-4000-8000-000000000101','minor-1','submit',NULL)->>'revision'),'1','Submission replay stable');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,0,'6e130000-0000-4000-8000-000000000101','major-1','submit',NULL)$$,'P0001','progression_request_conflict','Changed request rejected');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,1,'6e130000-0000-4000-8000-000000000102','minor-1','approve','6e130000-0000-4000-8000-000000000101')->>'deltaBeats'),'10','Minor award one String');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,1,'6e130000-0000-4000-8000-000000000102','minor-1','approve','6e130000-0000-4000-8000-000000000101')->>'balanceBeats'),'10','Approval replay stable');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,2,'6e130000-0000-4000-8000-000000000103','minor-1','approve','6e130000-0000-4000-8000-000000000101')$$,'P0001','goal_claim_not_pending','Already decided claim denied');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,2,'6e130000-0000-4000-8000-000000000104','minor-1','submit',NULL)->>'status'),'pending','Minor repeatable');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,3,'6e130000-0000-4000-8000-000000000105','minor-1','approve','6e130000-0000-4000-8000-000000000104')->>'balanceBeats'),'20','Second Minor reward');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,4,'6e130000-0000-4000-8000-000000000106','major-1','submit',NULL)->>'status'),'pending','Major pending');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,5,'6e130000-0000-4000-8000-000000000107','major-1','submit',NULL)->'supersededClaimIds'),'["6e130000-0000-4000-8000-000000000106"]'::jsonb,'New Major claim supersedes pending');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,6,'6e130000-0000-4000-8000-000000000108','major-1','approve','6e130000-0000-4000-8000-000000000106')$$,'P0001','goal_claim_not_pending','Superseded claim denied');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,6,'6e130000-0000-4000-8000-000000000109','major-1','approve','6e130000-0000-4000-8000-000000000107')->>'balanceBeats'),'120','Major award one Milestone');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,7,'6e130000-0000-4000-8000-000000000110','major-1','submit',NULL)$$,'P0001','goal_already_completed','Major cannot repeat');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,7,'6e130000-0000-4000-8000-000000000111','old-major','submit',NULL)$$,'P0001','goal_already_completed','Legacy completion preserved');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,7,'6e130000-0000-4000-8000-000000000112','flaw-1','submit',NULL)$$,'22023','goal_definition_requires_review','Flaw policy deferred');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,7,'6e130000-0000-4000-8000-000000000113','bad','submit',NULL)$$,'22023','goal_definition_requires_review','Mismatched reward denied');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,7,'6e130000-0000-4000-8000-000000000114','heroic-1','submit',NULL)->>'status'),'pending','Heroic pending');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,8,'6e130000-0000-4000-8000-000000000115','heroic-1','deny','6e130000-0000-4000-8000-000000000114')->>'deltaBeats'),'0','Denial no reward');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,9,'6e130000-0000-4000-8000-000000000116','heroic-1','submit',NULL)->>'status'),'pending','Denied Heroic may resubmit');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000021',NULL,0,10,'6e130000-0000-4000-8000-000000000117','heroic-1','approve','6e130000-0000-4000-8000-000000000116')->>'balanceBeats'),'1120','Heroic one Zenith');
+SELECT is((SELECT sheet_json->'goals'->0->>'completed' FROM public.character_sheets WHERE id='6e130000-0000-4000-8000-000000000021'),NULL::text,'Minor not marked complete');
+SELECT is((SELECT sheet_json->'goals'->1->>'completed' FROM public.character_sheets WHERE id='6e130000-0000-4000-8000-000000000021'),'true','Major marked complete');
+SELECT throws_ok($$SELECT public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,11,'6e130000-0000-4000-8000-000000000118','6e130000-0000-4000-8000-000000000201')$$,'42501','test_evidence_not_authorized','Fabricated Test identity denied');
+SELECT is(jsonb_array_length(public.list_current_goal_claims('6e130000-0000-4000-8000-000000000021',NULL,0)),6,'Personal owner sees scoped claim history');
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000002';
+SELECT throws_ok($$SELECT public.list_current_goal_claims('6e130000-0000-4000-8000-000000000021',NULL,0)$$,'42501','award_scope_not_authorized','Outsider history denied');
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000001';
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000022','6e130000-0000-4000-8000-000000000010',1,0,'6e130000-0000-4000-8000-000000000120','minor-1','submit',NULL)->>'status'),'pending','Shared owner submits');
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000022','6e130000-0000-4000-8000-000000000010',1,1,'6e130000-0000-4000-8000-000000000121','minor-1','approve','6e130000-0000-4000-8000-000000000120')$$,'42501','award_scope_not_authorized','Shared owner cannot approve');
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000004';
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000022','6e130000-0000-4000-8000-000000000010',1,1,'6e130000-0000-4000-8000-000000000122','major-1','submit',NULL)$$,'42501','award_scope_not_authorized','GM submission not authorized');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000022','6e130000-0000-4000-8000-000000000010',1,1,'6e130000-0000-4000-8000-000000000123','minor-1','approve','6e130000-0000-4000-8000-000000000120')->>'balanceBeats'),'10','Non-owner GM approves');
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000001';
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000022','6e130000-0000-4000-8000-000000000010',1,2,'6e130000-0000-4000-8000-000000000124','major-1','submit',NULL)->>'status'),'pending','Shared Major pending');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM progression_private.receipts WHERE character_id='6e130000-0000-4000-8000-000000000022' AND actor_id='6e130000-0000-4000-8000-000000000004' AND owner_id='6e130000-0000-4000-8000-000000000001' AND authority='campaign_gm'),1::bigint,'GM actor separate from owner');
+UPDATE public.campaign_members SET role='player' WHERE campaign_id='6e130000-0000-4000-8000-000000000010' AND user_id='6e130000-0000-4000-8000-000000000004';
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000004';
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000022','6e130000-0000-4000-8000-000000000010',1,1,'6e130000-0000-4000-8000-000000000123','minor-1','approve','6e130000-0000-4000-8000-000000000120')$$,'42501','award_scope_not_authorized','Revoked GM replay denied');
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000003';
+SELECT is(public.remove_campaign_member('6e130000-0000-4000-8000-000000000010','6e130000-0000-4000-8000-000000000001'),true,'Departure reconciles enrolled character');
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000001';
+SELECT throws_ok($$SELECT public.transact_goal_claim('6e130000-0000-4000-8000-000000000022',NULL,2,3,'6e130000-0000-4000-8000-000000000125','major-1','approve','6e130000-0000-4000-8000-000000000124')$$,'P0001','goal_claim_stale_scope','Old claim does not become personal approval');
+SELECT is(jsonb_array_length(public.list_current_goal_claims('6e130000-0000-4000-8000-000000000022',NULL,2)),0,'Stale scope excluded from current list');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000022',NULL,2,3,'6e130000-0000-4000-8000-000000000126','major-1','submit',NULL)->>'status'),'pending','New personal claim permitted');
+SELECT is((public.transact_goal_claim('6e130000-0000-4000-8000-000000000022',NULL,2,4,'6e130000-0000-4000-8000-000000000127','major-1','approve','6e130000-0000-4000-8000-000000000126')->>'balanceBeats'),'110','Retain old award plus new one');
+RESET ROLE;
+INSERT INTO progression_private.verified_tests(character_id,test_id,actor_id,campaign_id,custody_revision,progression_revision,final_outcome,resolver_version,evidence_digest) VALUES
+('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000201','6e130000-0000-4000-8000-000000000001',NULL,0,11,'mixed','fixture-only',repeat('a',64)),
+('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000202','6e130000-0000-4000-8000-000000000001',NULL,0,12,'failure','fixture-only',repeat('b',64)),
+('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000203','6e130000-0000-4000-8000-000000000001',NULL,0,13,'miff','fixture-only',repeat('c',64)),
+('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000204','6e130000-0000-4000-8000-000000000001',NULL,0,14,'success','fixture-only',repeat('d',64)),
+('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000205','6e130000-0000-4000-8000-000000000001',NULL,0,15,'crit','fixture-only',repeat('e',64)),
+('6e130000-0000-4000-8000-000000000021','6e130000-0000-4000-8000-000000000206','6e130000-0000-4000-8000-000000000001',NULL,0,11,'mixed','fixture-only',repeat('f',64));
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='6e130000-0000-4000-8000-000000000001';
+SELECT is((public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,11,'6e130000-0000-4000-8000-000000000130','6e130000-0000-4000-8000-000000000201')->>'deltaBeats'),'1','Mixed award');
+SELECT is((public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,11,'6e130000-0000-4000-8000-000000000130','6e130000-0000-4000-8000-000000000201')->>'balanceBeats'),'1121','Exact Test replay');
+SELECT throws_ok($$SELECT public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,12,'6e130000-0000-4000-8000-000000000131','6e130000-0000-4000-8000-000000000201')$$,'P0001','test_already_consumed','New request cannot duplicate Test');
+SELECT is((public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,12,'6e130000-0000-4000-8000-000000000132','6e130000-0000-4000-8000-000000000202')->>'deltaBeats'),'1','Failure award');
+SELECT is((public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,13,'6e130000-0000-4000-8000-000000000133','6e130000-0000-4000-8000-000000000203')->>'deltaBeats'),'1','Miff award');
+SELECT is((public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,14,'6e130000-0000-4000-8000-000000000134','6e130000-0000-4000-8000-000000000204')->>'deltaBeats'),'0','Success no award');
+SELECT is((public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,15,'6e130000-0000-4000-8000-000000000135','6e130000-0000-4000-8000-000000000205')->>'deltaBeats'),'0','Critical no award');
+SELECT throws_ok($$SELECT public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,16,'6e130000-0000-4000-8000-000000000136','6e130000-0000-4000-8000-000000000204')$$,'P0001','test_already_consumed','Zero award also consumes identity');
+SELECT throws_ok($$SELECT public.consume_verified_test_award('6e130000-0000-4000-8000-000000000021',NULL,0,16,'6e130000-0000-4000-8000-000000000137','6e130000-0000-4000-8000-000000000206')$$,'P0001','test_evidence_stale','Stale Test evidence rejected');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM progression_private.test_awards WHERE character_id='6e130000-0000-4000-8000-000000000021'),5::bigint,'Five unique resolutions consumed');
+SELECT is((SELECT sum(award_beats) FROM progression_private.test_awards WHERE character_id='6e130000-0000-4000-8000-000000000021'),3::bigint,'Three Beats total');
+SELECT is((SELECT experience_beats FROM public.character_sheets WHERE id='6e130000-0000-4000-8000-000000000021'),1123::bigint,'Final balance reconciles');
+SELECT is((SELECT story_points FROM public.campaign_looms WHERE campaign_id='6e130000-0000-4000-8000-000000000010'),0,'No new Goal or Test Loom award');
+SELECT * FROM finish();
+ROLLBACK;
