@@ -1,0 +1,29 @@
+{
+    "version":  "0.1.0-experimental.3",
+    "sourceRevision":  "927ebd6266258a0fa2b958f48a4a4dce513ee316",
+    "sourceTree":  "531a6a8c08b05eaa35eff12ebccb87fd70dbffd1",
+    "packages":  [
+                     {
+                         "name":  "@arkprotocol/protocol",
+                         "version":  "0.1.0-experimental.3",
+                         "file":  "arkprotocol-protocol-0.1.0-experimental.3.tgz",
+                         "sha256":  "673cd67e1d72a186f3d323ef36e9daa529cb8caeca049392caafe14f8e080e91",
+                         "integrity":  "sha512-78WiLT5MjgcG/bz8XVKH2nQMI2KLJXfUrEWqRfqeMrVbO6RJ/GaE2TgwLfR0KV+65ADIkD6S6WsZ7d0JJeN57Q=="
+                     },
+                     {
+                         "name":  "@arkprotocol/identity",
+                         "version":  "0.1.0-experimental.3",
+                         "file":  "arkprotocol-identity-0.1.0-experimental.3.tgz",
+                         "sha256":  "d1b160324a0a0a52c7eebc532bf8ce3bb24093a61693f484696e5da51e44389f",
+                         "integrity":  "sha512-raNHUrdkYkXnf9Ln7nDbxViGT65q01PAnJ8Vo7nC5JwA4h7xt3NqUYh1ZHl+Cqp56ajS+rcWzOoXrkiGrmCILQ=="
+                     },
+                     {
+                         "name":  "@arkprotocol/authorization",
+                         "version":  "0.1.0-experimental.3",
+                         "file":  "arkprotocol-authorization-0.1.0-experimental.3.tgz",
+                         "sha256":  "a6ed5206dd427df8bbe30bde4dd740d0a0cb8a715bacca759c46b0dd2f0ecfd8",
+                         "integrity":  "sha512-9OwUFE08uoJIS8sqZ5uvBGo78x9m+zZWOBcZUVNnxhJf+WChH5hroRcAeugt7pc5kLOHn1DfOYJHZaf4oLfptw=="
+                     }
+                 ],
+    "productionQualified":  false
+}

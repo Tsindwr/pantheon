@@ -1,0 +1,5 @@
+packages: []
+overrides:
+  '@arkprotocol/protocol': 'file:./artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz'
+  '@arkprotocol/identity': 'file:./artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz'
+  '@arkprotocol/authorization': 'file:./artifacts/arkprotocol-authorization-0.1.0-experimental.3.tgz'

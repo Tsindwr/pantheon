@@ -1,0 +1,79 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+overrides:
+  '@arkprotocol/protocol': file:./artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz
+  '@arkprotocol/identity': file:./artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz
+  '@arkprotocol/authorization': file:./artifacts/arkprotocol-authorization-0.1.0-experimental.3.tgz
+
+importers:
+
+  .:
+    dependencies:
+      '@arkprotocol/authorization':
+        specifier: file:artifacts/arkprotocol-authorization-0.1.0-experimental.3.tgz
+        version: file:artifacts/arkprotocol-authorization-0.1.0-experimental.3.tgz
+      '@arkprotocol/identity':
+        specifier: file:artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz
+        version: file:artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz
+      '@arkprotocol/protocol':
+        specifier: file:artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz
+        version: file:artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz
+    devDependencies:
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+packages:
+
+  '@arkprotocol/authorization@file:artifacts/arkprotocol-authorization-0.1.0-experimental.3.tgz':
+    resolution: {integrity: sha512-9OwUFE08uoJIS8sqZ5uvBGo78x9m+zZWOBcZUVNnxhJf+WChH5hroRcAeugt7pc5kLOHn1DfOYJHZaf4oLfptw==, tarball: file:artifacts/arkprotocol-authorization-0.1.0-experimental.3.tgz}
+    version: 0.1.0-experimental.3
+    engines: {node: '>=24 <25'}
+
+  '@arkprotocol/identity@file:artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz':
+    resolution: {integrity: sha512-raNHUrdkYkXnf9Ln7nDbxViGT65q01PAnJ8Vo7nC5JwA4h7xt3NqUYh1ZHl+Cqp56ajS+rcWzOoXrkiGrmCILQ==, tarball: file:artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz}
+    version: 0.1.0-experimental.3
+    engines: {node: '>=24 <25'}
+
+  '@arkprotocol/protocol@file:artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz':
+    resolution: {integrity: sha512-78WiLT5MjgcG/bz8XVKH2nQMI2KLJXfUrEWqRfqeMrVbO6RJ/GaE2TgwLfR0KV+65ADIkD6S6WsZ7d0JJeN57Q==, tarball: file:artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz}
+    version: 0.1.0-experimental.3
+    engines: {node: '>=24 <25'}
+
+  canonicalize@2.1.0:
+    resolution: {integrity: sha512-F705O3xrsUtgt98j7leetNhTWPe+5S72rlL5O4jA1pKqBVQ/dT1O1D6PFxmSXvc0SUOinWS57DKx0I3CHrXJHQ==}
+    hasBin: true
+
+  jose@6.2.4:
+    resolution: {integrity: sha512-N8acGzVsQy6M/fjFcxtysNc4Q379TcM5dM/qKkNtsHFji88yANnXTr7BLeP75iPnFwBfQzM/jg2BZ9+HZrHCZA==}
+
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+snapshots:
+
+  '@arkprotocol/authorization@file:artifacts/arkprotocol-authorization-0.1.0-experimental.3.tgz':
+    dependencies:
+      '@arkprotocol/identity': file:artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz
+      '@arkprotocol/protocol': file:artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz
+
+  '@arkprotocol/identity@file:artifacts/arkprotocol-identity-0.1.0-experimental.3.tgz':
+    dependencies:
+      '@arkprotocol/protocol': file:artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz
+
+  '@arkprotocol/protocol@file:artifacts/arkprotocol-protocol-0.1.0-experimental.3.tgz':
+    dependencies:
+      canonicalize: 2.1.0
+      jose: 6.2.4
+
+  canonicalize@2.1.0: {}
+
+  jose@6.2.4: {}
+
+  typescript@5.9.3: {}

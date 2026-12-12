@@ -1,0 +1,54 @@
+{
+    "verificationTimeMs":  1800000030000,
+    "operation":  {
+                      "action":  "fixture-action",
+                      "authority":  {
+                                        "applicationId":  "fixture-applicationId",
+                                        "audience":  "fixture-audience",
+                                        "authorityId":  "fixture-authorityId",
+                                        "environmentId":  "fixture-environmentId",
+                                        "organizationId":  "fixture-organizationId"
+                                    },
+                      "caseId":  "fixture-caseId",
+                      "operationId":  "fixture-operationId",
+                      "payloadDigest":  "0000000000000000000000000000000000000000000000000000000000000000",
+                      "policyRevision":  "fixture-policyRevision",
+                      "resource":  {
+                                       "id":  "fixture-id",
+                                       "kind":  "fixture-kind",
+                                       "revision":  "fixture-revision"
+                                   }
+                  },
+    "claims":  {
+                   "approverId":  null,
+                   "authorizationDigest":  "2222222222222222222222222222222222222222222222222222222222222222",
+                   "authorizationId":  "fixture-authorizationId",
+                   "executorId":  "fixture-executorId",
+                   "expiresAtMs":  1800000060000,
+                   "issuedAtMs":  1800000030000,
+                   "issuer":  "fixture-issuer",
+                   "operation":  {
+                                     "action":  "fixture-action",
+                                     "authority":  {
+                                                       "applicationId":  "fixture-applicationId",
+                                                       "audience":  "fixture-audience",
+                                                       "authorityId":  "fixture-authorityId",
+                                                       "environmentId":  "fixture-environmentId",
+                                                       "organizationId":  "fixture-organizationId"
+                                                   },
+                                     "caseId":  "fixture-caseId",
+                                     "operationId":  "fixture-operationId",
+                                     "payloadDigest":  "0000000000000000000000000000000000000000000000000000000000000000",
+                                     "policyRevision":  "fixture-policyRevision",
+                                     "resource":  {
+                                                      "id":  "fixture-id",
+                                                      "kind":  "fixture-kind",
+                                                      "revision":  "fixture-revision"
+                                                  }
+                                 },
+                   "proofId":  "11111111111111111111111111111111",
+                   "requesterId":  "fixture-requesterId",
+                   "type":  "execution-authorization",
+                   "version":  "1"
+               }
+}
