@@ -3,12 +3,14 @@ import { ReactFlowProvider, useReactFlow, type Edge, type NodeProps } from "@xyf
 import "@xyflow/react/dist/style.css";
 import styles from "./AbilityBuilderShell.module.css";
 import { ARCHETYPES } from "../../lib/sheet-data.ts";
-import {
+import { createAbilityPublishDocument } from "../../domain";
+import type {
     AbilityBuilderNode,
     AbilityCardValidationIssue,
     AbilityCardState,
     AbilitySummary,
-    ModifierNodeType, createAbilityPublishDocument, AbilityPublishDocument,
+    ModifierNodeType,
+    AbilityPublishDocument,
 } from "../../domain";
 import {
     buildPaletteSections,
@@ -33,16 +35,17 @@ import AbilityRootNode from "../../presentation/abilities/nodes/AbilityRootNode"
 import FreeformNode from "../../presentation/abilities/nodes/FreeformNode";
 import ModifierNode from "../../presentation/abilities/nodes/ModifierNode";
 import AbilityReferencePickerFacade from "../../presentation/abilities/prerequisite/AbilityReferencePickerFacade";
-import {
-    AbilityBuilderProvider,
+import { AbilityBuilderProvider } from "./AbilityBuilderContext";
+import type {
     PricingAttestationInput,
     PricingAttestationControls,
-    type AbilityBuilderValidationIssue,
-    type AbilityBuilderValidationSeverity,
-    type AbilityBuilderValidationSummary,
-    type BuilderView,
-    type AbilityBuilderContextValue,
-    type SidebarMode, AbilityBuilderModerationControls,
+    AbilityBuilderValidationIssue,
+    AbilityBuilderValidationSeverity,
+    AbilityBuilderValidationSummary,
+    BuilderView,
+    AbilityBuilderContextValue,
+    SidebarMode,
+    AbilityBuilderModerationControls,
 } from "./AbilityBuilderContext";
 import BuilderSidebar from "./BuilderSidebar";
 import BuilderWorkspace from "./BuilderWorkspace";
