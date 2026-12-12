@@ -1,0 +1,97 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SELECT plan(55);
+INSERT INTO auth.users(id,email) VALUES ('6e110000-0000-4000-8000-000000000001','exp-owner@example.invalid'),('6e110000-0000-4000-8000-000000000002','exp-player@example.invalid'),('6e110000-0000-4000-8000-000000000003','exp-campaign-owner@example.invalid'),('6e110000-0000-4000-8000-000000000004','exp-gm@example.invalid');
+INSERT INTO public.campaigns(id,owner_id,name) VALUES ('6e110000-0000-4000-8000-000000000010','6e110000-0000-4000-8000-000000000003','EXP fixture');
+INSERT INTO public.campaign_members(campaign_id,user_id,role) VALUES ('6e110000-0000-4000-8000-000000000010','6e110000-0000-4000-8000-000000000001','player'),('6e110000-0000-4000-8000-000000000010','6e110000-0000-4000-8000-000000000002','player'),('6e110000-0000-4000-8000-000000000010','6e110000-0000-4000-8000-000000000003','gm'),('6e110000-0000-4000-8000-000000000010','6e110000-0000-4000-8000-000000000004','gm');
+INSERT INTO public.character_sheets(id,owner_id,created_by_user_id,name,sheet_json,ability_ids) VALUES
+('6e110000-0000-4000-8000-000000000021','6e110000-0000-4000-8000-000000000001','6e110000-0000-4000-8000-000000000001','Personal','{"experience":{"beats":12,"strings":3,"milestones":1,"zeniths":0},"abilityIds":["6e110000-0000-4000-8000-000000000031"],"header":{"name":"Fixture"}}',ARRAY['6e110000-0000-4000-8000-000000000031'::uuid]),
+('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000001','6e110000-0000-4000-8000-000000000001','Shared','{"experience":{"beats":12,"strings":3,"milestones":1,"zeniths":0},"abilityIds":["6e110000-0000-4000-8000-000000000031"],"header":{"name":"Fixture"}}',ARRAY['6e110000-0000-4000-8000-000000000031'::uuid]),
+('6e110000-0000-4000-8000-000000000023','6e110000-0000-4000-8000-000000000001','6e110000-0000-4000-8000-000000000001','Malformed','{}','{}'),
+('6e110000-0000-4000-8000-000000000024','6e110000-0000-4000-8000-000000000001','6e110000-0000-4000-8000-000000000001','Alias','{"experience":{"beats":0,"strings":0,"milestones":0,"zeniths":0},"abilityIds":[],"ownedAbilityIds":["6e110000-0000-4000-8000-000000000031"]}','{}'),
+('6e110000-0000-4000-8000-000000000025','6e110000-0000-4000-8000-000000000001','6e110000-0000-4000-8000-000000000001','Legacy','{"experience":{"beats":0,"strings":0,"milestones":0,"zeniths":0},"abilityIds":[]}','{}');
+INSERT INTO public.campaign_character_sheets(campaign_id,character_sheet_id) VALUES ('6e110000-0000-4000-8000-000000000010','6e110000-0000-4000-8000-000000000022');
+UPDATE public.character_sheets SET custody_revision=1 WHERE id='6e110000-0000-4000-8000-000000000022';
+INSERT INTO public.campaign_looms(campaign_id) VALUES ('6e110000-0000-4000-8000-000000000010') ON CONFLICT DO NOTHING;
+SELECT ok(NOT has_schema_privilege('authenticated','progression_private','USAGE'),'Private schema inaccessible');
+SELECT ok(NOT has_table_privilege('service_role','progression_private.receipts','INSERT'),'Service role cannot forge receipts');
+SELECT ok(NOT has_function_privilege('authenticated','progression_private.enroll(uuid,bigint,jsonb,uuid[])','EXECUTE'),'Enrollment not available to player');
+SELECT ok(NOT has_function_privilege('anon','public.adjust_character_experience(uuid,uuid,bigint,bigint,uuid,text,bigint)','EXECUTE'),'Anonymous mutation denied');
+SELECT is((SELECT progression_private.enroll(id,0,sheet_json,ability_ids) FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000021'),142::bigint,'Exact legacy balance preserved');
+SELECT is((SELECT progression_private.enroll(id,1,sheet_json,ability_ids) FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000022'),142::bigint,'Attached character enrolled without retroactive charges');
+SELECT is((SELECT count(*) FROM progression_private.acquisitions WHERE method='legacy' AND paid_beats IS NULL),2::bigint,'Existing abilities are legacy acquisitions, no invented payments');
+SELECT is((SELECT original_experience->>'beats' FROM progression_private.openings WHERE character_id='6e110000-0000-4000-8000-000000000021'),'12','Opening preserves original denominations');
+SELECT is((SELECT sheet_json->'experience' FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000021'),'{"beats":2,"strings":4,"milestones":1,"zeniths":0}'::jsonb,'Canonical display projection');
+SELECT throws_ok($$SELECT progression_private.enroll(id,0,sheet_json,ability_ids) FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000021'$$,'P0001','progression_already_enrolled','No duplicate enrollment');
+SELECT throws_ok($$SELECT progression_private.enroll(id,0,sheet_json,ability_ids) FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000023'$$,'22023','progression_invalid_legacy_balance','Missing balance requires review');
+SELECT throws_ok($$SELECT progression_private.enroll(id,0,sheet_json,ability_ids) FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000024'$$,'22023','progression_legacy_abilities_require_review','Conflicting alias requires review');
+SELECT throws_ok($$SELECT progression_private.enroll('6e110000-0000-4000-8000-000000000025',0,'{}','{}')$$,'P0001','progression_enrollment_snapshot_conflict','Stale reviewed snapshot rejected');
+SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000001';
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,0,'6e110000-0000-4000-8000-000000000101','strings',-2)->>'balanceBeats')::bigint,122::bigint,'Personal owner debit converts denominations');
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,0,'6e110000-0000-4000-8000-000000000101','strings',-2)->>'revision')::bigint,1::bigint,'Exact retry returns historical receipt');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,0,'6e110000-0000-4000-8000-000000000101','strings',-1)$$,'P0001','progression_request_conflict','Conflicting request rejected');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,0,'6e110000-0000-4000-8000-000000000106','beats',1)$$,'P0001','progression_revision_conflict','Stale revision rejected');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,1,'6e110000-0000-4000-8000-000000000107','zeniths',-1)$$,'22023','progression_insufficient_experience','Overdraw rejected not clamped');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,1,'6e110000-0000-4000-8000-000000000108','zeniths',9007199254740991)$$,'22003','progression_balance_overflow','Overflow rejected');
+SELECT throws_ok($$UPDATE public.character_sheets SET sheet_json=jsonb_set(sheet_json,'{experience,beats}','999') WHERE id='6e110000-0000-4000-8000-000000000021'$$,'42501','progression_protected_write','Direct JSON update denied');
+SELECT throws_ok($$UPDATE public.character_sheets SET ability_ids='{}' WHERE id='6e110000-0000-4000-8000-000000000021'$$,'42501','progression_protected_write','Direct assignment update denied');
+SELECT throws_ok($$UPDATE public.character_sheets SET level=99 WHERE id='6e110000-0000-4000-8000-000000000021'$$,'42501','progression_protected_write','Direct level change denied');
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,1,'6e110000-0000-4000-8000-000000000102','beats',1)->>'balanceBeats')::bigint,123::bigint,'Next revision accepted');
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000021',NULL,0,0,'6e110000-0000-4000-8000-000000000101','strings',-2)->>'balanceBeats')::bigint,122::bigint,'Old exact retry returns original receipt not current balance');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,0,'6e110000-0000-4000-8000-000000000109','beats',1)$$,'42501','progression_scope_not_authorized','Shared owner cannot manually adjust');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000022',NULL,1,0,'6e110000-0000-4000-8000-000000000109','beats',1)$$,'42501','progression_scope_not_authorized','Cannot disguise shared character as personal');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000025',NULL,0,0,'6e110000-0000-4000-8000-000000000110','beats',1)$$,'P0001','progression_not_enrolled','Legacy character cannot use authoritative mutation');
+SELECT lives_ok($$UPDATE public.character_sheets SET name='Legacy still editable' WHERE id='6e110000-0000-4000-8000-000000000025'$$,'Legacy editor remains compatible');
+SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000002';
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,0,'6e110000-0000-4000-8000-000000000109','beats',1)$$,'42501','progression_scope_not_authorized','Other player cannot adjust');
+SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000004';
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,0,'6e110000-0000-4000-8000-000000000103','strings',3)->>'balanceBeats')::bigint,172::bigint,'Current GM can adjust shared character');
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,0,'6e110000-0000-4000-8000-000000000103','strings',3)->>'storyPointDelta')::bigint,2::bigint,'Loom capped at current two point requirement');
+SELECT is((SELECT story_points FROM public.campaign_looms WHERE campaign_id='6e110000-0000-4000-8000-000000000010'),2,'Loom increment persisted');
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,1,'6e110000-0000-4000-8000-000000000104','beats',1)->>'storyPointDelta')::bigint,0::bigint,'Explicit Beats do not award Story Points');
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,2,'6e110000-0000-4000-8000-000000000105','strings',-1)->>'storyPointDelta')::bigint,0::bigint,'Negative adjustment does not award Story Points');
+SELECT throws_ok($$UPDATE public.campaign_looms SET story_points=0 WHERE campaign_id='6e110000-0000-4000-8000-000000000010'$$,'42501','progression_loom_protected_write','Direct Loom story points overwrite denied');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM progression_private.receipts WHERE character_id='6e110000-0000-4000-8000-000000000022'),3::bigint,'Exactly one receipt per committed adjustment');
+SELECT is((SELECT actor_id FROM progression_private.receipts WHERE character_id='6e110000-0000-4000-8000-000000000022' AND request_id='6e110000-0000-4000-8000-000000000103'),'6e110000-0000-4000-8000-000000000004'::uuid,'Receipt identifies actual GM actor');
+SELECT is((SELECT owner_id FROM progression_private.receipts WHERE character_id='6e110000-0000-4000-8000-000000000022' AND request_id='6e110000-0000-4000-8000-000000000103'),'6e110000-0000-4000-8000-000000000001'::uuid,'Receipt separately identifies owner');
+SELECT is((SELECT authority FROM progression_private.receipts WHERE character_id='6e110000-0000-4000-8000-000000000022' AND request_id='6e110000-0000-4000-8000-000000000103'),'campaign_gm','Receipt identifies authority basis');
+RESET ROLE;
+-- Force the final journal append to fail after both balance and Loom were updated.
+UPDATE public.campaign_looms SET story_points=0 WHERE campaign_id='6e110000-0000-4000-8000-000000000010';
+CREATE FUNCTION pg_temp.reject_exp_receipt() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN RAISE EXCEPTION 'fixture_receipt_failure' USING ERRCODE='P0001'; END;$fn$;
+CREATE TRIGGER fixture_reject_exp_receipt BEFORE INSERT ON progression_private.receipts
+FOR EACH ROW EXECUTE FUNCTION pg_temp.reject_exp_receipt();
+SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000004';
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,3,'6e110000-0000-4000-8000-000000000120','strings',1)$$,'P0001','fixture_receipt_failure','Journal failure rolls back entire transaction');
+RESET ROLE;
+DROP TRIGGER fixture_reject_exp_receipt ON progression_private.receipts;
+SELECT is((SELECT experience_beats FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000022'),163::bigint,'Failed journal leaves balance unchanged');
+SELECT is((SELECT progression_revision FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000022'),3::bigint,'Failed journal leaves revision unchanged');
+SELECT is((SELECT story_points FROM public.campaign_looms WHERE campaign_id='6e110000-0000-4000-8000-000000000010'),0,'Failed journal leaves Loom unchanged');
+SELECT is((SELECT count(*) FROM progression_private.receipts WHERE character_id='6e110000-0000-4000-8000-000000000022'),3::bigint,'Failed journal leaves no receipt');
+SET LOCAL ROLE service_role;
+SELECT throws_ok($$UPDATE public.character_sheets SET experience_beats=999 WHERE id='6e110000-0000-4000-8000-000000000022'$$,'42501','progression_protected_write','Service role cannot overwrite canonical balance');
+SELECT throws_ok($$DELETE FROM public.campaign_looms WHERE campaign_id='6e110000-0000-4000-8000-000000000010'$$,'42501','progression_loom_protected_write','Service role cannot remove enrolled Loom');
+RESET ROLE;
+DELETE FROM public.campaign_looms WHERE campaign_id='6e110000-0000-4000-8000-000000000010';
+SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000004';
+SELECT throws_ok($$INSERT INTO public.campaign_looms(campaign_id,story_points) VALUES('6e110000-0000-4000-8000-000000000010',999)$$,'42501','progression_loom_protected_write','Enrolled campaign cannot forge initial Loom');
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,3,'6e110000-0000-4000-8000-000000000121','strings',1)$$,'P0001','progression_loom_missing','Missing Loom fails closed');
+RESET ROLE;
+SELECT is((SELECT experience_beats FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000022'),163::bigint,'Missing Loom leaves balance unchanged');
+INSERT INTO public.campaign_looms(campaign_id,story_points) VALUES('6e110000-0000-4000-8000-000000000010',2);
+UPDATE public.campaign_members SET role='player' WHERE campaign_id='6e110000-0000-4000-8000-000000000010' AND user_id='6e110000-0000-4000-8000-000000000004';
+SET LOCAL ROLE authenticated; SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000004';
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,0,'6e110000-0000-4000-8000-000000000103','strings',3)$$,'42501','progression_scope_not_authorized','Revoked GM cannot retrieve prior receipt by retry');
+SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000003';
+SELECT is(public.remove_campaign_member('6e110000-0000-4000-8000-000000000010','6e110000-0000-4000-8000-000000000001'),true,'Departure preserves enrolled character');
+SET LOCAL request.jwt.claim.sub='6e110000-0000-4000-8000-000000000001';
+SELECT throws_ok($$SELECT public.adjust_character_experience('6e110000-0000-4000-8000-000000000022','6e110000-0000-4000-8000-000000000010',1,3,'6e110000-0000-4000-8000-000000000111','beats',1)$$,'42501','progression_scope_not_authorized','Old campaign request rejected after departure');
+SELECT is((public.adjust_character_experience('6e110000-0000-4000-8000-000000000022',NULL,2,3,'6e110000-0000-4000-8000-000000000112','beats',1)->>'balanceBeats')::bigint,164::bigint,'Fresh personal scope accepted after departure');
+RESET ROLE;
+SELECT is((SELECT experience_beats FROM public.character_sheets WHERE id='6e110000-0000-4000-8000-000000000022'),164::bigint,'Custody change preserves balance');
+SELECT is((SELECT count(*) FROM progression_private.acquisitions WHERE character_id='6e110000-0000-4000-8000-000000000022'),1::bigint,'Custody change preserves acquisition records');
+SELECT * FROM finish();
+ROLLBACK;

@@ -492,3 +492,70 @@ if(container==="supabase_db_cmsecb05rt"){
   assert.equal(await admin("SELECT count(*) FROM public.roll_events WHERE skill_test_label="+q(tag)),"0");
  });
 }
+
+if(container==="supabase_db_cmsecb05rt"){
+ async function enrollProgression(f,shared=false){
+  if(shared) await as(f.a,call("assign",f.c1,f.sheet,0));
+  await admin("UPDATE public.character_sheets SET sheet_json="+q('{"experience":{"beats":0,"strings":1,"milestones":0,"zeniths":0},"abilityIds":[]}')+" WHERE id="+q(f.sheet)+";");
+  await admin("SELECT progression_private.enroll(id,custody_revision,sheet_json,ability_ids) FROM public.character_sheets WHERE id="+q(f.sheet));
+ }
+ const adjustment=(f,scope,cust,rev,request,amount)=>"SELECT public.adjust_character_experience("+q(f.sheet)+","+(scope?q(scope):"NULL")+","+cust+","+rev+","+q(request)+",'beats',"+amount+");";
+ const balance=f=>admin("SELECT experience_beats,progression_revision FROM public.character_sheets WHERE id="+q(f.sheet));
+ test("competing progression debits cannot overspend or double increment",{timeout:30000},async()=>{
+  const f=await setup();await enrollProgression(f);
+  const r=await raceSql({actor:f.a,first:adjustment(f,null,0,0,randomUUID(),-7),secondActor:f.a,second:adjustment(f,null,0,0,randomUUID(),-7)});
+  assert.notEqual(r.code,0);assert.match(r.stderr,/progression_revision_conflict/);
+  assert.equal(await balance(f),"3|1");
+ });
+ test("concurrent exact progression retry returns receipt without duplicate effect",{timeout:30000},async()=>{
+  const f=await setup();await enrollProgression(f);const request=randomUUID(),op=adjustment(f,null,0,0,request,1);
+  const r=await raceSql({actor:f.a,first:op,secondActor:f.a,second:op});
+  assert.equal(r.code,0,r.stderr);assert.equal(JSON.parse(r.stdout.trim()).revision,1);assert.equal(await balance(f),"11|1");
+ });
+ test("stale generic sheet write blocked after authoritative adjustment",{timeout:30000},async()=>{
+  const f=await setup();await enrollProgression(f);
+  const r=await raceSql({actor:f.a,first:adjustment(f,null,0,0,randomUUID(),1),secondActor:f.a,second:"UPDATE public.character_sheets SET sheet_json="+q('{"experience":{"beats":0,"strings":1,"milestones":0,"zeniths":0},"abilityIds":[]}')+" WHERE id="+q(f.sheet)+";"});
+  assert.notEqual(r.code,0);assert.match(r.stderr,/progression_protected_write/);assert.equal(await balance(f),"11|1");
+ });
+ test("departure wins before scoped progression adjustment",{timeout:30000},async()=>{
+  const f=await setup();await enrollProgression(f,true);
+  const r=await raceSql({actor:f.gm,first:depart(f.c1,f.a),secondActor:f.gm,second:adjustment(f,f.c1,1,0,randomUUID(),1)});
+  assert.notEqual(r.code,0);assert.match(r.stderr,/progression_scope_not_authorized/);assert.equal(await balance(f),"10|0");
+ });
+}
+
+if(container==="supabase_db_cmsecb05rt" && process.env.CM_SEC_RT_URL==="http://127.0.0.1:55521"){
+ test("actual authenticated API adjustment returns a verified historical receipt",{timeout:30000},async()=>{
+  await verifyFixture();
+  const {createClient}=await import("@supabase/supabase-js");
+  const {createProgressionOperations}=await import("../src/lib/supabase/progression-operations.ts");
+  const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
+  const url=process.env.CM_SEC_RT_URL;
+  assert.ok(process.env.CM_SEC_RT_ANON&&process.env.CM_SEC_RT_SERVICE,"Missing disposable API environment");
+  const service=createClient(url,process.env.CM_SEC_RT_SERVICE,options);
+  const client=createClient(url,process.env.CM_SEC_RT_ANON,options);
+  const email="exp-"+randomUUID()+"@example.invalid",password=randomUUID()+"Aa1!";
+  const created=await service.auth.admin.createUser({email,password,email_confirm:true});
+  assert.equal(created.error,null,"Synthetic fixture account creation failed");
+  const actor=created.data.user.id;
+  const login=await client.auth.signInWithPassword({email,password});
+  assert.equal(login.error,null,"Synthetic fixture login failed");
+  const sheet=randomUUID(),initial='{"experience":{"beats":0,"strings":1,"milestones":0,"zeniths":0},"abilityIds":[]}';
+  await admin("INSERT INTO public.character_sheets(id,owner_id,created_by_user_id,name,sheet_json) VALUES ("+[q(sheet),q(actor),q(actor),q("EXP API fixture"),q(initial)].join(",")+");");
+  await admin("SELECT progression_private.enroll(id,custody_revision,sheet_json,ability_ids) FROM public.character_sheets WHERE id="+q(sheet));
+  const ops=createProgressionOperations(client);
+  const request={characterId:sheet,campaignId:null,custodyRevision:0,progressionRevision:0,requestId:randomUUID(),denomination:"beats",amount:1};
+  try{
+   const result=await ops.adjustExperience(request);
+   assert.equal(result.balanceBeats,11);assert.equal(result.revision,1);assert.equal(result.storyPointDelta,0);
+   assert.deepEqual(await ops.adjustExperience(request),result);
+   const row=await client.from("character_sheets").select("experience_beats,progression_revision,sheet_json").eq("id",sheet).single();
+   assert.equal(row.error,null,"Authenticated snapshot unavailable");
+   assert.equal(Number(row.data.experience_beats),11);assert.equal(Number(row.data.progression_revision),1);
+   const denied=await client.from("character_sheets").update({sheet_json:JSON.parse(initial)}).eq("id",sheet);
+   assert.equal(denied.error?.code,"42501");
+   await assert.rejects(ops.adjustExperience({...request,requestId:randomUUID()}),e=>e?.code==="P0001");
+   assert.equal(await admin("SELECT count(*) FROM progression_private.receipts WHERE character_id="+q(sheet)),"1");
+  }finally{await client.auth.signOut({scope:"local"});}
+ });
+}

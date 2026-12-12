@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication,[string]$PlaywrightModule)
+param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication,[string]$PlaywrightModule,[switch]$DatabaseOnly)
 # CM-SEC-B05: disposable stack only. No linked project or existing data.
 $ErrorActionPreference='Stop'
 $app=Split-Path $PSScriptRoot -Parent
@@ -84,15 +84,24 @@ enabled = false
         Write-Output ($file.Name+': '+$passed+'/'+$passed)
     }
     Write-Output ("PGTAP_TOTAL="+$total)
+    if(Test-Path (Join-Path $app 'supabase/plans/cm_exp_legacy_preflight.sql')){
+        docker cp (Join-Path $app 'supabase/plans/cm_exp_legacy_preflight.sql') "${db}:/tmp/cm-exp-legacy.sql"
+        if($LASTEXITCODE){throw 'Progression preflight copy failed'}
+        docker exec $db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/cm-exp-legacy.sql
+        if($LASTEXITCODE){throw 'Progression preflight failed'}
+        Write-Output 'PROGRESSION_PREFLIGHT_QUALIFIED'
+    }
     $env:ARKPTN04_TEST_DB_CONTAINER=$db
     $env:CREOSMARK_TEST_DB_CONTAINER=$db
     & $NodeExe --test (Join-Path $app 'scripts/custody-departure-concurrency.acceptance.mjs')
     if($LASTEXITCODE){throw 'Custody concurrency failed'}
     & $NodeExe --test (Join-Path $app 'scripts/campaign-creation-concurrency.test.mjs')
     if($LASTEXITCODE){throw 'Campaign creation concurrency failed'}
+    if(!$DatabaseOnly){
     & $NodeExe (Join-Path $app 'scripts/roll-private-transport.acceptance.mjs')
     if($LASTEXITCODE){throw 'Realtime acceptance failed'}
-    if($PlaywrightModule){
+    }else{Write-Output 'DATABASE_ONLY_REALTIME_ACCEPTANCE_NOT_RUN'}
+    if($PlaywrightModule -and !$DatabaseOnly){
         $env:CM_SEC_BROWSER_PLAYWRIGHT=$PlaywrightModule
         & $NodeExe (Join-Path $app 'scripts/cm-sec-browser.acceptance.mjs')
         if($LASTEXITCODE){throw 'Browser acceptance failed'}

@@ -7,6 +7,8 @@ export type CharacterSheetRow = {
     created_by_user_id: string | null;
     custodian_gm_user_id: string | null;
     custody_revision: number | string;
+    progression_revision?: number | string | null;
+    experience_beats?: number | string | null;
     name: string;
     archetype: string;
     origin: string;
