@@ -1,0 +1,61 @@
+# CM-ARK-R02 — Product Owner decisions and transaction reconciliation
+
+Date: 2026-12-12 11:49 America/Detroit
+Predecessor: CM-ARK-R01
+Status: Product decisions approved; engineering design proposed; implementation pending.
+Source: Product Owner response in Creosmark Revamp pt. 2 on 2026-12-12.
+Application baseline: 510ff51c96e068a7726c73a442c8575c0f09706c
+Integration baseline: 6ae5a2ce68663c11f6183873d0c7a8eba173f6a4
+
+## Approved decisions
+
+| ID | Exact selection | Requirement |
+|---|---|---|
+| PO-CM-01 | Scoped owner/GM | Personal owners may manually adjust Experience; campaign adjustments require authorized campaign GM authority. |
+| PO-CM-02 | Return to personal custody | On membership departure, claimed characters of the departing member attached to that campaign return to personal custody, preserving ownership. |
+| PO-CM-03 | Atomic invitation claim | Verified invitation activation, membership activation and claim complete together in one authoritative transaction. |
+| PO-CM-04 | Owner and GM initiate | Character owners and authorized campaign GMs may initiate ordinary progression purchases. No additional GM approval. |
+
+All unanswered decisions remain deferred. No creator publication exception, new membership removal authority, unclaimed custodian departure policy, or new Flaw reward rule is authorized here.
+
+## Verified current source and evidence
+
+Both worktree revisions independently reconfirmed; integration clean; original six CM-ABIL change entries preserved. Existing migrations 002 and 007 implement membership and join codes. The custody domain anticipates verified invitation activation; 20261028212947_character_unclaimed_transitions.sql explicitly leaves activation outside claim. No dedicated invitation persistence mechanism established in inspected committed custody paths.
+
+New isolated PostgreSQL diagnostic: all 32 integration migrations applied to a disposable network-none fixture, Node 24.14.1. Authenticated player assigned a character; authenticated campaign owner removed membership. Result: owner unchanged, custody revision 1, campaign link still present, membership count 0. Baseline gap reproduced; not a pass of new policy. Transaction rolled back and fixture removed. No hosted/local development DB accessed.
+
+Historical ARK-PTN-04 counts preserved: 269 assertions, 8 custody races, 5 campaign creation races, 20 synthetic publication tests. Historical claim-first removal test explicitly expects the old linked state. R01 new privacy assertions 10/10 and pricing source/parser tests 13/13 retained as prior evidence, not rerun in R02.
+
+## Custody transaction contract (proposed)
+
+Departure must reconcile every claimed character owned by the departing member in that campaign, remove links, increment affected custody revisions exactly once, and remove membership atomically. Preserve character ID, ownership, creator, sheet content, progression, paid receipts and existing deletion semantics. Repeated departure is a safe no-op, not another revision increment. Existing campaign owner authority is distinct from membership; removing a redundant owner membership row alone is not a genuine departure while ownership remains (engineering interpretation; no change to campaign ownership policy). Do not introduce self-leave authority or new GM removal authority without existing authority evidence.
+
+Use a protected membership departure RPC and eliminate or guard direct DELETE paths that would bypass reconciliation. Inventory FK cascades and administrative paths; do not silently redefine account deletion or unclaimed custodian departure. Campaign deletion already has its own reconciliation trigger; avoid duplicate detach/revision increments. Existing stale attachments should be inventoried, not silently changed by this review.
+
+Lock convention candidate: campaign row first; affected character rows in deterministic ID order; membership and invitation authority rows; progression/other dependent state. For membership mutation or campaign-wide reconciliation, take an exclusive campaign fence; ordinary scoped operations take compatible shared campaign fences. Personal operations use character locks and verify custody context; if attachment changes while acquiring locks, restart from authoritative state. Never wait on a campaign lock while holding a character lock in a competing order. Review FK and trigger lock edges, join-code membership activation, current claim, assignment, detachment, campaign deletion, GM demotion and progression. Do not rely on a client revision or prior membership read to authorize a mutation. Restrict private RPC invocation, search paths, grants, schema exposure and direct protected writes.
+
+Claim-first departure now ends with owner retained, personal custody, revision 2 (claim then detach). Removal-first denies claim by former member absent an independently valid new invitation. Preserve old test evidence; update only the superseded final-state expectation in new revision. New acceptance covers multiple characters, unrelated campaign/owners, repeated departure, rollback, stale writes, GM revocation/demotion and both orderings against claim, assignment, detachment, campaign deletion and progression. Do not permit automatic reattachment through retry.
+
+## Invitation claim (proposed)
+
+Use existing verified invitation authority, or introduce a minimal persistent invitation record if no authoritative source exists. A generic join code is not automatically proof of a targeted invitation. Candidate record: campaign, intended authenticated recipient, invitation identity, eligibility/role, validity/revocation, consumption and receipt; keep credential material private, use digests where applicable. Do not change who may issue invitations or existing join-code eligibility. Existing members retain ordinary claim path. Nonmember claim: verify actor, campaign, invitation and unclaimed character revision; lock authority records; activate ordinary membership without role escalation; claim; consume applicable invitation and persist receipt; commit all or rollback all. Existing GM role must not be overwritten. Stable request identity binds actor, invitation, campaign, character and expected revision. Exact replay returns prior receipt but cannot restore revoked membership or reattach a character. Conflict reuse rejected. No assumption that departure automatically revokes every outstanding invitation; follow actual invitation validity and defer broader rejoin policy. Tests: valid invite, wrong actor/campaign, expired/revoked/consumed credential, stale/competing claim, failed activation or mutation rollback, concurrent revocation/departure and response-loss replay.
+
+## Progression authority (approved requirements and engineering interpretation)
+
+Personal claimed character: owner may purchase, remove/refund, explicitly grant, approve Goal and manually adjust. Shared claimed character: owner and current authorized campaign GM may initiate ordinary purchase; ordinary removal/refund uses same authorized actor scope as proposed symmetric engineering interpretation, no extra approval. Manual adjustment, explicit grant and Goal decision require authorized GM; owner may submit Goal and perform routine gameplay. Campaign unclaimed character has no player owner: applicable current GM authority only; exact creation/initial acquisition handling remains in design. Other members and outsiders cannot spend or adjust merely by membership. Automatic eligible Beat is determined by a unique resolved Test under authorized character operation, never manual approval. Preserve actual actor separate from character owner and authority basis in each receipt. Existing campaign owner/GM authority derives from committed custody model, not browser role fields. Recheck on mutation in PostgreSQL, including concurrent revocation.
+
+Use canonical balance in Beats, separate progression revision, acquisition and immutable adjustment/award receipts, durable idempotency, existing shared mechanics, exact input/revision validation. Block generic sheet JSON and ability_ids writes from overwriting protected progression; protect initial character creation and editor origin/bloodline acquisition routes. GM purchase requires no separate player approval; no ArkProtocol routine gameplay gate. Preserve cumulative Fibonacci, independent Tier and total capacity, actual paid refund, explicit forfeiture, grant/legacy distinction, conversion/change and no retroactive charges.
+
+New source finding: CharacterSheetShell.addCampaignStoryPointsForExperienceGain calls getStoryPointsFromExplicitExperienceGain and separately reads/updates campaign Loom. Existing helper returns positive integer amount for explicit Strings/Milestones/Zeniths, zero for Beats and nonpositive changes. Manual adjustment transaction must preserve this existing behavior and atomically persist applicable Loom increment (or a rigorously reconciled durable effect if unavoidable); recommend same PostgreSQL transaction. Do not award Loom points for automatic Beat conversion, refunds or purchases by accident. Goal reward Loom coupling beyond existing verified behavior is not established; defer new rule. Record original denomination/amount as well as canonical delta, actor, campaign scope, request and result. Reject invalid/overflow/insufficient debit; reconcile any intentional legacy clamping behavior before rollout. Manual adjustment cannot be disguised as an award or grant to bypass authority. Tests: owner personal adjustment, shared owner denial, GM success/denial after removal or demotion, owner/GM purchases with competing balances, retry once, no duplicate Loom increments, rollback of both balance and Loom, departure ordering and stale autosave rejection.
+
+Pending Goal requests bound to old campaign context must not become automatically authorized personal decisions just by detachment. Proposed: detect stale scope and require refreshed decision/request under current authority; preserve earned awards and original evidence. Flaw and unclaimed custody delegation policy deferred.
+
+## Implementation ownership and sequence
+
+CM-SEC-B01: finish effective roll privacy and actual Realtime delivery; publication configuration absent in R01 isolated catalog, not yet qualified. CM-SEC-B02: common lock ordering and membership departure contract; revise superseded race assertion, verify direct membership and custody paths. CM-SEC-B03: private detach nullable authority hardening; direct role invocation and rollback. CM-SEC-B04A: invitation persistence/atomic claim; CM-SEC-B04B: owner initiated unclaim and custody completion, preserving deferred policy boundaries.
+
+CM-EXP-B01-01: persistence and authorization contract, including creation and autosave protection. B01-02: owner/GM purchase and removal/refund; B01-03: explicit grants and manual adjustments with Loom coupling; B01-04: Goal transactions; B01-05: unique automatic Test awards; B01-06: editor integration; B01-07: migration and acceptance. CM-ABIL current dirty handler/parser work remains independent. ArkProtocol owns composition only; keep synthetic profile separate from operational admission. No new ArkProtocol gate for routine actions.
+
+Existing module ownership: Creosmark custody owns src/domain/character-sheet/custody.ts, src/lib/supabase/db.ts custody paths, campaign-writes.ts, custody SQL and tests. CM-EXP owns src/application/experience/experience-facade.ts, src/components/manage/EditorAbilitiesSection.tsx, GoalsPanel.tsx, ExperienceTracker.tsx, progression portions of CharacterSheetShell.tsx and commands.ts, and coordinates character-sheet-writes.ts, character-sheet-mutation.ts, EditorWorkspace.tsx, campaign-loom.ts and campaign-loom-operations.ts with architecture. Shared packages/experience-market owns canonical rules; CM-ABIL owns approval and attestation services and packages/abilities. ARK-PTN owns infrastructure/arkprotocol. All application paths relative to apps/creosmark unless indicated.
+
+No source or migration implementation authorized by this record; no deployment, hosted changes, credential provisioning, protected merge, publication or automation. Standalone decision record only. Proposed names, locks, persistence, invitation shape and request semantics are engineering proposals, not approved new product policies.
