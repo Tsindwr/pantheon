@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication)
+param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication,[string]$PlaywrightModule)
 # CM-SEC-B05: disposable stack only. No linked project or existing data.
 $ErrorActionPreference='Stop'
 $app=Split-Path $PSScriptRoot -Parent
@@ -92,6 +92,11 @@ enabled = false
     if($LASTEXITCODE){throw 'Campaign creation concurrency failed'}
     & $NodeExe (Join-Path $app 'scripts/roll-private-transport.acceptance.mjs')
     if($LASTEXITCODE){throw 'Realtime acceptance failed'}
+    if($PlaywrightModule){
+        $env:CM_SEC_BROWSER_PLAYWRIGHT=$PlaywrightModule
+        & $NodeExe (Join-Path $app 'scripts/cm-sec-browser.acceptance.mjs')
+        if($LASTEXITCODE){throw 'Browser acceptance failed'}
+    }
     $result=0
 } catch {
     Write-Output ('FIXTURE_FAILURE='+$_.Exception.Message)
@@ -106,7 +111,7 @@ enabled = false
         $ErrorActionPreference='Stop'
     }
 } finally {
-    Remove-Item Env:CM_SEC_RT_URL,Env:CM_SEC_RT_ANON,Env:CM_SEC_RT_SERVICE,Env:CM_SEC_RT_SDK_PACKAGE,Env:ARKPTN04_TEST_DB_CONTAINER,Env:CREOSMARK_TEST_DB_CONTAINER -ErrorAction SilentlyContinue
+    Remove-Item Env:CM_SEC_RT_URL,Env:CM_SEC_RT_ANON,Env:CM_SEC_RT_SERVICE,Env:CM_SEC_RT_SDK_PACKAGE,Env:ARKPTN04_TEST_DB_CONTAINER,Env:CREOSMARK_TEST_DB_CONTAINER,Env:CM_SEC_BROWSER_PLAYWRIGHT -ErrorAction SilentlyContinue
     if($owned){
         $ErrorActionPreference='Continue'
         & $SupabaseCli --workdir $fixture stop --no-backup *> (Join-Path $fixture 'stop.log')

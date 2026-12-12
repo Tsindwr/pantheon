@@ -462,3 +462,33 @@ test("campaign deletion wins before invited claim; no orphan membership or invit
     assert.equal(await snapshot(s),"");
     assert.equal(await admin("SELECT count(*) FROM custody_private.campaign_claim_invitations WHERE id="+q(inv)),"0");
 });
+
+function rollInsert(f,tag){
+ return "INSERT INTO public.roll_events(campaign_id,character_sheet_id,author_user_id,character_name,skill_test_label,visibility,base_d20,final_success_level,roll_json) VALUES ("+[q(f.c1),q(f.sheet),q(f.a),q('Fixture'),q(tag),q('self'),10,q('fixture'),q('{}')].join(",")+");";
+}
+if(container==="supabase_db_cmsecb05rt"){
+ test("roll wins before departure; history survives and custody returns personal",{timeout:30000},async()=>{
+  const f=await setup();await as(f.a,call("assign",f.c1,f.sheet,0));const tag=randomUUID();
+  const r=await raceSql({actor:f.a,first:rollInsert(f,tag),secondActor:f.gm,second:depart(f.c1,f.a)});
+  assert.equal(r.code,0,r.stderr);assert.equal(await snapshot(f.sheet),[f.a,2,"-"].join("|"));
+  assert.equal(await admin("SELECT count(*) FROM public.roll_events WHERE skill_test_label="+q(tag)),"1");
+ });
+ test("departure wins before roll; no unauthorized persistence",{timeout:30000},async()=>{
+  const f=await setup();await as(f.a,call("assign",f.c1,f.sheet,0));const tag=randomUUID();
+  const r=await raceSql({actor:f.gm,first:depart(f.c1,f.a),secondActor:f.a,second:rollInsert(f,tag)});
+  assert.notEqual(r.code,0);assert.match(r.stderr,/roll_scope_not_authorized/);
+  assert.equal(await admin("SELECT count(*) FROM public.roll_events WHERE skill_test_label="+q(tag)),"0");
+ });
+ test("detachment wins before roll; stale campaign denied",{timeout:30000},async()=>{
+  const f=await setup();await as(f.a,call("assign",f.c1,f.sheet,0));const tag=randomUUID();
+  const r=await raceSql({actor:f.a,first:call("detach",f.c1,f.sheet,1),secondActor:f.a,second:rollInsert(f,tag)});
+  assert.notEqual(r.code,0);assert.match(r.stderr,/roll_scope_not_authorized/);
+  assert.equal(await admin("SELECT count(*) FROM public.roll_events WHERE skill_test_label="+q(tag)),"0");
+ });
+ test("unclaim wins before roll; former owner denied",{timeout:30000},async()=>{
+  const f=await setup();await as(f.a,call("assign",f.c1,f.sheet,0));const tag=randomUUID();
+  const r=await raceSql({actor:f.a,first:unclaimCall(f,f.sheet,1),secondActor:f.a,second:rollInsert(f,tag)});
+  assert.notEqual(r.code,0);assert.match(r.stderr,/roll_scope_not_authorized/);
+  assert.equal(await admin("SELECT count(*) FROM public.roll_events WHERE skill_test_label="+q(tag)),"0");
+ });
+}
