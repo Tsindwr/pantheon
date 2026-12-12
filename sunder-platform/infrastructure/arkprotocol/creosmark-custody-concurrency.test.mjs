@@ -1,0 +1,350 @@
+
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+const container =
+    process.env.ARKPTN04_TEST_DB_CONTAINER ??
+    "supabase_db_arkptn04";
+
+// Never accept an arbitrary remote database connection.
+// This harness only addresses a local Supabase Docker container.
+if (container !== "supabase_db_arkptn04") {
+    throw new Error(
+        "B22 only accepts a local Supabase database container name.",
+    );
+}
+
+const psql = [
+    "exec",
+    container,
+    "psql",
+    "-X",
+    "-q",
+    "-A",
+    "-t",
+    "-P",
+    "pager=off",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-v",
+    "VERBOSITY=verbose",
+    "-U",
+    "postgres",
+    "-d",
+    "postgres",
+];
+
+function docker(args) {
+    return new Promise((resolve, reject) => {
+        const process = spawn("docker", args, {
+            stdio: ["ignore", "pipe", "pipe"],
+            windowsHide: true,
+        });
+
+        let stdout = "";
+        let stderr = "";
+
+        process.stdout.on("data", (chunk) => {
+            stdout += chunk.toString();
+        });
+
+        process.stderr.on("data", (chunk) => {
+            stderr += chunk.toString();
+        });
+
+        process.once("error", reject);
+
+        process.once("close", (code) => {
+            resolve({ code, stdout, stderr });
+        });
+    });
+}
+
+function quote(value) {
+    return `'${String(value).replaceAll("'", "''")}'`;
+}
+
+async function statement(sql) {
+    return docker([...psql, "-c", sql]);
+}
+
+async function admin(sql) {
+    const result = await statement(sql);
+
+    assert.equal(
+        result.code,
+        0,
+        result.stderr || result.stdout,
+    );
+
+    return result.stdout.trim();
+}
+
+function roleSql(actor, command) {
+    return `BEGIN;
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub = ${quote(actor)};
+${command}
+COMMIT;`;
+}
+
+// A persistent psql process represents one PostgreSQL session.
+// Its transaction remains open between calls to run().
+function session() {
+    const child = spawn(
+        "docker",
+        ["exec", "-i", ...psql.slice(1)],
+        {
+            stdio: ["pipe", "pipe", "pipe"],
+            windowsHide: true,
+        },
+    );
+
+    let stdout = "";
+    let stderr = "";
+    let pending = null;
+    let closed = false;
+    let serial = 0;
+
+    child.stdout.on("data", (chunk) => {
+        stdout += chunk.toString();
+
+        if (!pending) return;
+
+        const position = stdout.indexOf(
+            pending.marker,
+            pending.start,
+        );
+
+        if (position < 0) return;
+
+        const { resolve, timeout, start } = pending;
+
+        clearTimeout(timeout);
+        pending = null;
+
+        resolve(stdout.slice(start, position).trim());
+    });
+
+    child.stderr.on("data", (chunk) => {
+        stderr += chunk.toString();
+    });
+
+    child.once("error", (error) => {
+        if (pending) {
+            clearTimeout(pending.timeout);
+            pending.reject(error);
+        }
+        pending = null;
+    });
+
+    child.once("close", (code) => {
+        closed = true;
+
+        if (pending) {
+            clearTimeout(pending.timeout);
+            pending.reject(
+                new Error(
+                    `psql session exited ${code}: ${stderr}`,
+                ),
+            );
+            pending = null;
+        }
+    });
+
+    return {
+        run(sql) {
+            assert.equal(
+                pending,
+                null,
+                "Concurrent commands on one session are not supported",
+            );
+
+            assert.equal(
+                closed,
+                false,
+                "psql session has closed",
+            );
+
+            return new Promise((resolve, reject) => {
+                const marker =
+                    `__B22_COMMAND_END_${++serial}__`;
+
+                const timeout = setTimeout(() => {
+                    if (pending?.marker === marker) {
+                        pending = null;
+                    }
+
+                    reject(
+                        new Error(
+                            `psql session timed out: ${stderr}`,
+                        ),
+                    );
+
+                    child.kill();
+                }, 15000);
+
+                pending = {
+                    marker,
+                    start: stdout.length,
+                    resolve,
+                    reject,
+                    timeout,
+                };
+
+                child.stdin.write(
+                    `${sql}\n\\echo ${marker}\n`,
+                );
+            });
+        },
+
+        async close() {
+            if (closed) return;
+
+            if (child.stdin.writable) {
+                child.stdin.end();
+            }
+
+            await new Promise((resolve) => {
+                child.once("close", resolve);
+
+                setTimeout(() => {
+                    if (!closed) child.kill();
+                    resolve();
+                }, 2000).unref();
+            });
+        },
+    };
+}
+
+// Do not infer concurrency from timing alone.
+// PostgreSQL must report that the second session
+// is blocked while its command is active.
+async function blocked(tag) {
+    const deadline = Date.now() + 10000;
+
+    while (Date.now() < deadline) {
+        const result = await admin(`
+SELECT EXISTS (
+    SELECT 1
+    FROM pg_stat_activity AS a
+    WHERE a.pid <> pg_backend_pid()
+      AND a.state = 'active'
+      AND a.query LIKE '%' || ${quote(tag)} || '%'
+      AND cardinality(pg_blocking_pids(a.pid)) > 0
+);`);
+
+        if (result === "t") return;
+
+        await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+        });
+    }
+
+    throw new Error(
+        `Second PostgreSQL session never blocked on the first (${tag})`,
+    );
+}
+
+
+// This fixture reuses the established B22 psql session/blocking approach.
+// Never target the active Creosmark container or a hosted database.
+async function verifyFixture() {
+    const result = await docker(["inspect","--format","{{json .Config.Labels}}",container]);
+    assert.equal(result.code,0,result.stderr);
+    assert.equal(JSON.parse(result.stdout)["arkptn.fixture"],"04");
+    const network = await docker(["inspect","--format","{{.HostConfig.NetworkMode}}",container]);
+    assert.equal(network.stdout.trim(),"none");
+}
+const q = quote;
+async function setup() {
+    await verifyFixture();
+    const a=randomUUID(), b=randomUUID(), gm=randomUUID(), c1=randomUUID(), c2=randomUUID(), sheet=randomUUID();
+    await admin(
+        "INSERT INTO auth.users(id,email) VALUES " +
+        [a,b,gm].map(id=>"("+q(id)+","+q(id+"@example.invalid")+")").join(",")+";" +
+        "INSERT INTO public.campaigns(id,owner_id,name) VALUES "+
+        [c1,c2].map(id=>"("+q(id)+","+q(gm)+",'ARK custody fixture')").join(",")+";" +
+        "INSERT INTO public.campaign_members(campaign_id,user_id,role) VALUES "+
+        [c1,c2].flatMap(c=>[a,b].map(u=>"("+q(c)+","+q(u)+",'player')")).join(",")+";" +
+        "INSERT INTO public.character_sheets(id,owner_id,created_by_user_id,name,sheet_json) VALUES ("+
+        [sheet,a,a].map(q).join(",")+",'ARK custody fixture','{}');"
+    );
+    return {a,b,gm,c1,c2,sheet};
+}
+function call(name,c,s,r,tag="") {
+    assert.ok(["assign","detach","claim"].includes(name));
+    return "/* "+tag+" */ SELECT public.custody_"+name+"_character("+q(c)+","+q(s)+","+r+");";
+}
+async function as(actor,sql) {const r=await statement(roleSql(actor,sql));assert.equal(r.code,0,r.stderr);return r.stdout.trim();}
+async function raceSql({actor,first,secondActor,second,firstAdmin=false}) {
+    const one=session();let other,finished=false;
+    try {
+        await one.run(firstAdmin?"BEGIN;\n"+first:"BEGIN;\nSET LOCAL ROLE authenticated;\nSET LOCAL request.jwt.claim.sub = "+q(actor)+";\n"+first);
+        const tag="ark04_"+randomUUID().replaceAll("-","");
+        other=statement(roleSql(secondActor,"/* "+tag+" */ "+second));
+        await blocked(tag);
+        await one.run("COMMIT;");
+        finished=true;
+        return await other;
+    } finally {
+        if(!finished)try{await one.run("ROLLBACK;");}catch{}
+        await one.close();
+        if(other)await other.catch(()=>{});
+    }
+}
+async function snapshot(sheet) {
+    return admin("SELECT coalesce(s.owner_id::text,'-'),s.custody_revision,coalesce(l.campaign_id::text,'-') FROM public.character_sheets s LEFT JOIN public.campaign_character_sheets l ON l.character_sheet_id=s.id WHERE s.id="+q(sheet));
+}
+async function unclaimed(f) {
+    return as(f.gm,"SELECT public.custody_create_unclaimed_character("+q(f.c1)+",'ARK unclaimed','','','',1,ARRAY[]::uuid[],'{}');");
+}
+test("concurrent assignment to different campaigns: only first link survives",{timeout:30000},async()=>{
+    const f=await setup(),r=await raceSql({actor:f.a,first:call("assign",f.c1,f.sheet,0),secondActor:f.a,second:call("assign",f.c2,f.sheet,0)});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_already_assigned/);
+    assert.equal(await snapshot(f.sheet),[f.a,1,f.c1].join("|"));
+});
+test("same target assignment retry is a no-op after competing commit",{timeout:30000},async()=>{
+    const f=await setup(),r=await raceSql({actor:f.a,first:call("assign",f.c1,f.sheet,0),secondActor:f.a,second:call("assign",f.c1,f.sheet,0)});
+    assert.equal(r.code,0,r.stderr);assert.equal(r.stdout.trim(),"1");
+    assert.equal(await snapshot(f.sheet),[f.a,1,f.c1].join("|"));
+});
+test("stale assignment cannot reattach after concurrent detachment",{timeout:30000},async()=>{
+    const f=await setup();await as(f.a,call("assign",f.c1,f.sheet,0));
+    const r=await raceSql({actor:f.gm,first:call("detach",f.c1,f.sheet,1),secondActor:f.a,second:call("assign",f.c1,f.sheet,1)});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_revision_conflict/);
+    assert.equal(await snapshot(f.sheet),[f.a,2,"-"].join("|"));
+});
+test("competing claimants cannot both acquire ownership",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f);
+    const r=await raceSql({actor:f.a,first:call("claim",f.c1,s,0),secondActor:f.b,second:call("claim",f.c1,s,0)});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_character_already_claimed/);
+    assert.equal(await snapshot(s),[f.a,1,f.c1].join("|"));
+});
+test("membership removed before blocked assignment reaches authority check denies effect",{timeout:30000},async()=>{
+    const f=await setup(),r=await raceSql({firstAdmin:true,first:"SELECT id FROM public.character_sheets WHERE id="+q(f.sheet)+" FOR UPDATE; DELETE FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.a)+";",secondActor:f.a,second:call("assign",f.c1,f.sheet,0)});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_membership_required/);
+    assert.equal(await snapshot(f.sheet),[f.a,0,"-"].join("|"));
+});
+test("campaign deletion winning over blocked claim removes unclaimed character",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f),r=await raceSql({actor:f.gm,first:"DELETE FROM public.campaigns WHERE id="+q(f.c1)+";",secondActor:f.a,second:call("claim",f.c1,s,0)});
+    assert.notEqual(r.code,0);assert.match(r.stderr,/custody_campaign_not_found/);
+    assert.equal(await snapshot(s),"");
+});
+test("membership removed before a blocked claim commits denies effect",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f);
+    const r=await raceSql({firstAdmin:true,first:"SELECT id FROM public.character_sheets WHERE id="+q(s)+" FOR UPDATE; DELETE FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.a)+";",secondActor:f.a,second:call("claim",f.c1,s,0)});
+    assert.notEqual(r.code,0,"A claim succeeded after committed membership removal");
+    assert.match(r.stderr,/custody_membership_required/);
+    assert.equal(await snapshot(s),["-",0,f.c1].join("|"));
+});
+
+test("claim winning the membership row lock commits before member removal",{timeout:30000},async()=>{
+    const f=await setup(),s=await unclaimed(f);
+    const r=await raceSql({actor:f.a,first:call("claim",f.c1,s,0),secondActor:f.gm,second:"DELETE FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.a)+";"});
+    assert.equal(r.code,0,r.stderr);
+    assert.equal(await snapshot(s),[f.a,1,f.c1].join("|"));
+    assert.equal(await admin("SELECT count(*) FROM public.campaign_members WHERE campaign_id="+q(f.c1)+" AND user_id="+q(f.a)),"0");
+});
