@@ -1,3 +1,5 @@
+-- REJECTED: diagnostic fixture only. Actual DELETE identifier disclosure reproduced in CM-SEC-B01-C.
+-- Never move this candidate into deployable migrations.
 -- CM-SEC-B01: register the existing INSERT subscription without changing other publication settings.
 BEGIN;
 DO $publication$

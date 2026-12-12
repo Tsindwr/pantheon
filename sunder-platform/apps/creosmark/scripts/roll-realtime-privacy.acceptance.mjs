@@ -144,7 +144,55 @@ try {
     await waitFor(()=>feeds.player.received.includes(tags.get('reconnect-positive')),'Reconnect positive');
     expect(feeds.player,'reconnect-self',false);
     console.log('PASS reconnect visibility');
-    ok(await g.c.from('campaign_members').delete().eq('campaign_id',campaign).eq('user_id',p.id),'Revoke player membership');
+    // Diagnostic only: an arbitrary client may subscribe to unfiltered DELETE,
+    // regardless of the application using INSERT. Never treat this as a privacy pass.
+    const deletionFeeds={};
+    for(const [name,c] of Object.entries({author:a.c,gm:g.c,player:p.c,outsider:o.c,anon})) {
+        const received=[];
+        const ch=c.channel('cm-delete-probe-'+randomUUID()).on(
+            'postgres_changes',{event:'DELETE',schema:'public',table:'roll_events'},
+            payload=>received.push(payload.old?.id)
+        );
+        await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(Error('DELETE join timeout '+name)),20000);
+            ch.subscribe(status=>{
+                if(status==='SUBSCRIBED'){clearTimeout(timer);resolve();}
+                if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){clearTimeout(timer);reject(Error('DELETE '+name+': '+status));}
+            });
+        });
+        deletionFeeds[name]=received;
+    }
+    async function removeProbe(name,campaign,visibility,label) {
+        const tag=await insert(name,campaign,visibility,label);
+        const row=ok(await actors[name].c.from('roll_events').select('id').eq('skill_test_label',tag).single(),'Read own roll ID');
+        ok(await actors[name].c.from('roll_events').delete().eq('id',row.id),'Delete own roll');
+        assert.equal(sql("select count(*) from public.roll_events where id="+q(row.id)),'0');
+        return row.id;
+    }
+    let ready=false;
+    for(let attempt=1;attempt<=8;attempt++) {
+        const id=await removeProbe('author',campaign,'everyone','delete-ready-'+attempt);
+        const otherId=await removeProbe('outsider',other,'everyone','delete-other-ready-'+attempt);
+        try {
+            await waitFor(()=>deletionFeeds.author.includes(id)&&deletionFeeds.gm.includes(id)&&deletionFeeds.player.includes(id)&&deletionFeeds.outsider.includes(otherId),'DELETE positive controls',2500);
+            ready=true;break;
+        }catch{console.log('DELETE readiness probe '+attempt);}
+    }
+    assert.ok(ready,'DELETE positive controls failed; no conclusion about deletion exposure');
+    const privateId=await removeProbe('author',campaign,'self','delete-self');
+    const gmId=await removeProbe('author',campaign,'gm','delete-gm');
+    const barrierId=await removeProbe('author',campaign,'everyone','delete-barrier');
+    const otherBarrier=await removeProbe('outsider',other,'everyone','delete-other-barrier');
+    await waitFor(()=>deletionFeeds.author.includes(privateId)&&deletionFeeds.author.includes(gmId)&&deletionFeeds.author.includes(barrierId)&&deletionFeeds.gm.includes(barrierId)&&deletionFeeds.player.includes(barrierId)&&deletionFeeds.outsider.includes(otherBarrier),'DELETE diagnostic barriers');
+    await delay(750);
+    const exposure={
+        self:Object.keys(deletionFeeds).filter(n=>deletionFeeds[n].includes(privateId)),
+        gm:Object.keys(deletionFeeds).filter(n=>deletionFeeds[n].includes(gmId))
+    };
+    console.log('DELETE_IDENTIFIER_RECIPIENTS='+JSON.stringify(exposure));
+    const leaked=exposure.self.some(n=>n!=='author')||exposure.gm.some(n=>!['author','gm'].includes(n));
+    console.log(leaked?'ROLL_PUBLICATION_CANDIDATE_UNSAFE_CONFIRMED':'DELETE_LEAK_NOT_OBSERVED_NOT_PROOF_OF_SAFETY');
+    ok(await g.c.rpc('remove_campaign_member',{p_campaign_id:campaign,p_user_id:p.id}),'Revoke player membership');
     assert.equal(sql("select count(*) from public.campaign_members where campaign_id="+q(campaign)+" and user_id="+q(p.id)),'0');
     await insert('author',campaign,'self','revoked-self');
     await insert('author',campaign,'gm','revoked-gm');
@@ -163,7 +211,7 @@ try {
     expect(feeds.player,'revoked-reconnect',false);
     assert.deepEqual(await history(p.c,campaign),[]);
     console.log('PASS membership revocation on live subscription and after reconnect');
-    console.log('CM_SEC_B01_REALTIME_QUALIFIED');
+    console.log('CM_SEC_B01_INSERT_QUERY_RECONNECT_REVOCATION_QUALIFIED');
 } finally {
     await Promise.allSettled(clients.map(async c=>{await c.removeAllChannels();c.realtime.disconnect();}));
 }

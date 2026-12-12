@@ -36,6 +36,7 @@ export type LibraryCampaignRepository = {
     pitch?: string;
   }): Promise<CreatedCampaign>;
   joinCampaignByCode(joinCode: string): Promise<{ id: string; name: string }>;
+  removeCampaignMember(campaignId: string, userId: string): Promise<boolean>;
   getCampaignForCharacter(characterSheetId: string): Promise<CampaignAssignment | null>;
   getCampaignRoster(campaignId: string): Promise<CampaignRecord | null>;
   addCharacterToCampaign(campaignId: string, characterSheetId: string): Promise<void>;

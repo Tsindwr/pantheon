@@ -498,3 +498,23 @@ export async function joinCampaignByCode(joinCode: string): Promise<{
         name: row.campaign_name,
     };
 }
+
+/**
+ * Removes membership under the existing campaign owner authority.
+ * PostgreSQL reconciles all affected custody in the same transaction.
+ * A false result means no membership was removed by this request.
+ */
+export async function removeCampaignMember(
+    campaignId: string,
+    userId: string,
+): Promise<boolean> {
+    const { data, error } = await supabase.rpc("remove_campaign_member", {
+        p_campaign_id: campaignId,
+        p_user_id: userId,
+    });
+    if (error) throw error;
+    if (typeof data !== "boolean") {
+        throw new Error("Invalid membership departure response.");
+    }
+    return data;
+}

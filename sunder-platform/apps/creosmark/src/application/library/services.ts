@@ -39,6 +39,9 @@ export function createLibraryCampaignService(repository: LibraryCampaignReposito
     joinCampaignByCode(joinCode: string) {
       return repository.joinCampaignByCode(joinCode.trim().toUpperCase());
     },
+    removeCampaignMember(campaignId: string, userId: string) {
+      return repository.removeCampaignMember(campaignId, userId);
+    },
     getCampaignForCharacter(characterSheetId: string) {
       return repository.getCampaignForCharacter(characterSheetId);
     },
