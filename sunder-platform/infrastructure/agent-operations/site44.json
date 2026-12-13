@@ -1,0 +1,23 @@
+{
+  "issue": "https://github.com/Tsindwr/pantheon/issues/44",
+  "decision": "PTN-CORE-SITE-01",
+  "comment": "7663772110",
+  "custodian": "PTN-CORE",
+  "delegate": "PTN-SITE",
+  "folder": "pantheon-site-release",
+  "branch": "fix/pantheon-site-release-b01",
+  "base": "62eac0ebfef436f8542fee3f4cf0bf1b773db2d1",
+  "actionBlob": "1f873bf05a969a7e16e65581f28cb42d66ed104f",
+  "modify": ".github/actions/announce-release/action.yml",
+  "add": ".github/actions/announce-release/announce-release.test.mjs",
+  "purpose": "Diagnostic and acknowledgement validation plus offline regression of the actual shell only",
+  "ends": "Qualified candidate delivery or explicit revocation, whichever comes first",
+  "requires": [
+    "current issue review",
+    "verified SAOA registration and preflight",
+    "exclusive writer lease",
+    "no base or scope drift"
+  ],
+  "integration": false,
+  "dispatch": false
+}
