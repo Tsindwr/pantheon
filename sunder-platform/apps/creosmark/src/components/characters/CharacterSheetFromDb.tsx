@@ -1,3 +1,5 @@
+import EnrolledCharacterEditor from "./EnrolledCharacterEditor.tsx";
+import type {StoredCharacterSheet} from "../../application/library/repositories.ts";
 import React, { useEffect, useRef, useState } from "react";
 import CharacterSheetShell from "../shell/CharacterSheetShell";
 import type { CampaignAssignment } from "../../types/roll-feed";
@@ -15,6 +17,8 @@ export default function CharacterSheetFromDb({
      initialMode = "play",
  }: CharacterSheetFromDbProps) {
     const [sheet, setSheet] = useState<CharacterSheetState | null>(null);
+    const [protectedRecord,setProtectedRecord]=useState<StoredCharacterSheet|null>(null);
+    const loadedCharacterRef=useRef<string|null>(null);
     const [loading, setLoading] = useState(true);
     const [errorText, setErrorText] = useState<string | null>(null);
     const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -29,6 +33,9 @@ export default function CharacterSheetFromDb({
 
         async function load() {
             try {
+                loadedRef.current=false;
+                loadedCharacterRef.current=null;
+                setProtectedRecord(null);
                 setLoading(true);
                 setErrorText(null);
 
@@ -44,6 +51,13 @@ export default function CharacterSheetFromDb({
                 const campaign = await supabaseLibraryCampaignService.getCampaignForCharacter(characterId);
                 if (cancelled) return;
 
+                if(row.progression){
+                    setProtectedRecord(row);
+                    setAssignedCampaign(campaign);
+                    setCanManage(Boolean(ownedRow)||campaign?.role==="gm");
+                    return;
+                }
+                loadedCharacterRef.current=characterId;
                 const normalizedSheet = normalizeFeatureDrivenSheetState(row.sheet);
                 setSheet(normalizedSheet);
                 setAssignedCampaign(campaign);
@@ -82,7 +96,7 @@ export default function CharacterSheetFromDb({
     }, [characterId]);
 
     useEffect(() => {
-        if (!loadedRef.current || !sheet || !canManage) return;
+        if (protectedRecord || loadedCharacterRef.current!==characterId || !loadedRef.current || !sheet || !canManage) return;
 
         const nextJson = JSON.stringify(sheet);
         if (nextJson === lastSavedJsonRef.current) return;
@@ -107,12 +121,13 @@ export default function CharacterSheetFromDb({
         return () => {
             window.clearTimeout(handle);
         };
-    }, [sheet, characterId, canManage]);
+    }, [sheet, characterId, canManage, protectedRecord]);
 
     if (loading) {
         return <main style={{ padding: "1.5rem" }}>Loading character sheet…</main>;
     }
 
+    if(protectedRecord&&protectedRecord.id===characterId&&!errorText) return <EnrolledCharacterEditor key={characterId} record={protectedRecord} campaignId={assignedCampaign?.id??null} canManage={canManage}/>;
     if (errorText || !sheet) {
         return <main style={{ padding: "1.5rem" }}>Error: {errorText ?? "Unknown error."}</main>;
     }

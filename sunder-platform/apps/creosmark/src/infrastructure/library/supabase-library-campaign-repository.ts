@@ -1,3 +1,4 @@
+import {readStoredProgression} from "../../application/character-sheet/stored-progression.ts";
 import type { LibraryCampaignRepository } from "../../application/library/repositories.ts";
 import {
   addCharacterToCampaign,
@@ -44,6 +45,7 @@ export const supabaseLibraryCampaignRepository: LibraryCampaignRepository = {
     return {
       id: row.id,
       sheet: row.sheet_json,
+      ...(readStoredProgression(row) ? {progression:readStoredProgression(row)} : {}),
     };
   },
   async getViewableCharacterSheet(id) {
@@ -52,6 +54,7 @@ export const supabaseLibraryCampaignRepository: LibraryCampaignRepository = {
     return {
       id: row.id,
       sheet: row.sheet_json,
+      ...(readStoredProgression(row) ? {progression:readStoredProgression(row)} : {}),
     };
   },
   async createCharacterSheet(sheet) {
@@ -59,6 +62,7 @@ export const supabaseLibraryCampaignRepository: LibraryCampaignRepository = {
     return {
       id: row.id,
       sheet: row.sheet_json,
+      ...(readStoredProgression(row) ? {progression:readStoredProgression(row)} : {}),
     };
   },
   async createUnclaimedCharacterForCampaign(campaignId, sheet) {

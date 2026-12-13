@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication,[string]$PlaywrightModule,[switch]$DatabaseOnly,[switch]$ExerciseSettlementEdge,[switch]$SettlementOnly)
+param([Parameter(Mandatory=$true)][string]$SupabaseCli,[Parameter(Mandatory=$true)][string]$NodeExe,[string]$SdkPackage,[switch]$ExerciseExistingPublication,[string]$PlaywrightModule,[switch]$DatabaseOnly,[switch]$ExerciseSettlementEdge,[switch]$SettlementOnly,[switch]$ExerciseScopedEditorBrowser,[switch]$ScopedEditorBrowserOnly)
 # CM-SEC-B05: disposable stack only. No linked project or existing data.
 $ErrorActionPreference='Stop'
 $app=Split-Path $PSScriptRoot -Parent
@@ -114,8 +114,10 @@ enabled = false
     & $NodeExe --test (Join-Path $app 'scripts/campaign-creation-concurrency.test.mjs')
     if($LASTEXITCODE){throw 'Campaign creation concurrency failed'}
     }else{Write-Output 'SETTLEMENT_ONLY_PGTAP_AND_CUSTODY_NOT_RUN'}
+    if(!$ScopedEditorBrowserOnly){
     & $NodeExe (Join-Path $app 'scripts/ability-settlement.acceptance.mjs')
     if($LASTEXITCODE){throw 'Ability settlement acceptance failed'}
+    }else{Write-Output 'SCOPED_EDITOR_BROWSER_ONLY_SETTLEMENT_ACCEPTANCE_NOT_RUN'}
 
     if(!$DatabaseOnly -and !$SettlementOnly){
     & $NodeExe (Join-Path $app 'scripts/roll-private-transport.acceptance.mjs')
@@ -125,6 +127,12 @@ enabled = false
         $env:CM_SEC_BROWSER_PLAYWRIGHT=$PlaywrightModule
         & $NodeExe (Join-Path $app 'scripts/cm-sec-browser.acceptance.mjs')
         if($LASTEXITCODE){throw 'Browser acceptance failed'}
+    }
+    if($ExerciseScopedEditorBrowser -or $ScopedEditorBrowserOnly){
+        if(!$PlaywrightModule){throw 'Playwright module required'}
+        $env:CM_SEC_BROWSER_PLAYWRIGHT=$PlaywrightModule
+        & $NodeExe (Join-Path $app 'scripts/scoped-editor-browser.acceptance.mjs')
+        if($LASTEXITCODE){throw 'Scoped editor browser acceptance failed'}
     }
     $result=0
 } catch {

@@ -6,9 +6,9 @@ type Mutation=Scope&{progressionRevision:number;requestId:string};
 export type GoalClaimRequest=Mutation&{goalId:string;action:"submit"|"approve"|"deny";claimId?:string};
 export type TestAwardRequest=Mutation&{testId:string};
 type BaseReceipt={characterId:string;requestId:string;revision:number;balanceBeats:number;deltaBeats:number;storyPointDelta:0};
-export type GoalClaimReceipt=BaseReceipt&{claimId:string;goalId:string;action:GoalClaimRequest["action"];status:"pending"|"approved"|"denied";tier:"minor"|"major"|"heroic";supersededClaimIds:string[]};
+export type GoalClaimReceipt=BaseReceipt&{claimId:string;goalId:string;action:GoalClaimRequest["action"];status:"pending"|"approved"|"denied";tier:"minor"|"major"|"heroic";goalVersion?:number;supersededClaimIds:string[]};
 export type TestAwardReceipt=BaseReceipt&{testId:string;resolverVersion:string};
-export type CurrentGoalClaim={claimId:string;goalId:string;tier:"minor"|"major"|"heroic";status:"pending"|"approved"|"denied"|"superseded";submittedBy:string;submittedAt:string;decidedBy:string|null;decidedAt:string|null;supersededBy:string|null};
+export type CurrentGoalClaim={claimId:string;goalId:string;tier:"minor"|"major"|"heroic";status:"pending"|"approved"|"denied"|"superseded";submittedBy:string;submittedAt:string;decidedBy:string|null;decidedAt:string|null;supersededBy:string|null;goalVersion?:number;supersededByEdit?:boolean};
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const safe=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -40,7 +40,7 @@ export function createAwardOperations(client:Pick<typeof supabase,"rpc">){
    const r=checkedReceipt(data,input);
    const status=input.action==="submit"?"pending":input.action==="approve"?"approved":"denied";
    if(r.claimId!==(input.claimId??input.requestId)||r.goalId!==input.goalId||r.action!==input.action||r.status!==status
-    ||!tier(r.tier)||!Array.isArray(r.supersededClaimIds)||!r.supersededClaimIds.every(uuid))throw new Error("Invalid Goal receipt.");
+    ||!tier(r.tier)||(r.goalVersion!==undefined&&(!safe(r.goalVersion)||r.goalVersion<1))||!Array.isArray(r.supersededClaimIds)||!r.supersededClaimIds.every(uuid))throw new Error("Invalid Goal receipt.");
    const expected=quoteGoalClaimSubmission({goal:{characterId:input.characterId,id:input.goalId,version:1,tier:r.tier},history:[]}).rewardBeats;
    if(r.deltaBeats!==(input.action==="approve"?expected:0))throw new Error("Invalid Goal receipt reward.");
    return r as GoalClaimReceipt;
@@ -50,7 +50,7 @@ export function createAwardOperations(client:Pick<typeof supabase,"rpc">){
    if(error)throw error;
    if(!Array.isArray(data)||!data.every(r=>obj(r)&&uuid(r.claimId)&&goalId(r.goalId)&&tier(r.tier)
     &&["pending","approved","denied","superseded"].includes(String(r.status))&&uuid(r.submittedBy)&&date(r.submittedAt)
-    &&nullableUuid(r.decidedBy)&&(r.decidedAt===null||date(r.decidedAt))&&nullableUuid(r.supersededBy))
+    &&nullableUuid(r.decidedBy)&&(r.decidedAt===null||date(r.decidedAt))&&nullableUuid(r.supersededBy)&&(r.goalVersion===undefined||(safe(r.goalVersion)&&r.goalVersion>=1))&&(r.supersededByEdit===undefined||typeof r.supersededByEdit==="boolean"))
     ||new Set(data.map(r=>r.claimId)).size!==data.length)throw new Error("Invalid Goal claim list.");
    return data as CurrentGoalClaim[];
   },

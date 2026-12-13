@@ -1,3 +1,4 @@
+import {readStoredProgression} from "../src/application/character-sheet/stored-progression.ts";
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -86,6 +87,7 @@ function makeRepository(readAdapter) {
         repositorySource,
         "supabase-library-campaign-repository.cjs",
         {
+            "../../application/character-sheet/stored-progression.ts": {readStoredProgression},
             "../../lib/supabase/db.ts": {
                 listMyCharacterSheets: legacyRead,
                 getMyCharacterSheet: legacyRead,
@@ -449,4 +451,9 @@ test("main check includes character composition regressions", () => {
         packageJson.scripts["test:character-composition"],
         /character-query-composition\.test\.mjs/,
     );
+});
+
+test("repository forwards canonical progression without altering legacy return shape",async()=>{
+ const repo=makeRepository({getMyCharacterSheet:async id=>({id,sheet_json:{},custody_revision:"1",progression_revision:"2",experience_beats:"30"})});
+ assert.deepEqual((await repo.getMyCharacterSheet("x")).progression,{kind:"enrolled",custodyRevision:1,progressionRevision:2,balanceBeats:30});
 });

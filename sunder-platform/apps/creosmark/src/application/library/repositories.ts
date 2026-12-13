@@ -8,9 +8,11 @@ import type {
   CampaignLoomState,
 } from "../../lib/campaign-loom.ts";
 
+import type {StoredProgression} from "../character-sheet/stored-progression.ts";
 export type StoredCharacterSheet = {
   id: string;
   sheet: CharacterSheetState;
+  progression?: StoredProgression;
 };
 
 export type CreatedCampaign = {

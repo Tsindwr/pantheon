@@ -1,3 +1,4 @@
+import {readStoredProgression} from "../src/application/character-sheet/stored-progression.ts";
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -94,6 +95,7 @@ function makeRepository(writeAdapter) {
         repositorySource,
         "supabase-library-campaign-repository.cjs",
         {
+            "../../application/character-sheet/stored-progression.ts": {readStoredProgression},
             "../../lib/supabase/db.ts": {},
 
             "../../lib/supabase/rolls.ts": {},

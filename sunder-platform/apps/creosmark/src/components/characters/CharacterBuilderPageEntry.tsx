@@ -1,3 +1,5 @@
+import EnrolledCharacterEditor from "./EnrolledCharacterEditor.tsx";
+import type {StoredCharacterSheet} from "../../application/library/repositories.ts";
 import React, { useEffect, useRef, useState } from 'react';
 import AuthGate from '../auth/AuthGate';
 import SignInScreen from "../auth/SignInScreen.tsx";
@@ -14,6 +16,8 @@ type CharacterBuilderPageEntryProps = {
 
 function InnerBuilder({ characterId }: CharacterBuilderPageEntryProps) {
     const [sheet, setSheet] = useState<CharacterSheetState | null>(null);
+    const [protectedRecord,setProtectedRecord]=useState<StoredCharacterSheet|null>(null);
+    const loadedCharacterRef=useRef<string|null>(null);
     const [assignedCampaign, setAssignedCampaign] = useState<CampaignAssignment | null>(null);
     const [loading, setLoading] = useState(true);
     const [errorText, setErrorText] = useState<string | null>(null);
@@ -26,6 +30,9 @@ function InnerBuilder({ characterId }: CharacterBuilderPageEntryProps) {
 
         async function load() {
             try {
+                loadedRef.current=false;
+                loadedCharacterRef.current=null;
+                setProtectedRecord(null);
                 setLoading(true);
                 setErrorText(null);
 
@@ -51,6 +58,12 @@ function InnerBuilder({ characterId }: CharacterBuilderPageEntryProps) {
                 }
 
                 if (cancelled) return;
+                if(row.progression){
+                    setProtectedRecord(row);
+                    setAssignedCampaign(campaign);
+                    return;
+                }
+                loadedCharacterRef.current=characterId;
                 const normalizedSheet = normalizeFeatureDrivenSheetState(row.sheet);
                 setSheet(normalizedSheet);
                 setAssignedCampaign(campaign);
@@ -72,7 +85,7 @@ function InnerBuilder({ characterId }: CharacterBuilderPageEntryProps) {
     }, [characterId]);
 
     useEffect(() => {
-        if (!loadedRef.current || !sheet) return;
+        if (protectedRecord || loadedCharacterRef.current!==characterId || !loadedRef.current || !sheet) return;
 
         const nextJson = JSON.stringify(sheet);
         if (nextJson === lastSavedJsonRef.current) return;
@@ -96,10 +109,10 @@ function InnerBuilder({ characterId }: CharacterBuilderPageEntryProps) {
         return () => {
             window.clearTimeout(handle);
         };
-    }, [sheet, characterId]);
+    }, [sheet, characterId, protectedRecord]);
 
     async function viewCharacterSheet() {
-        if (!sheet) return;
+        if (protectedRecord || loadedCharacterRef.current!==characterId || !sheet) return;
 
         const nextJson = JSON.stringify(sheet);
         if (nextJson !== lastSavedJsonRef.current) {
@@ -119,6 +132,7 @@ function InnerBuilder({ characterId }: CharacterBuilderPageEntryProps) {
     }
 
     if (loading) return <main style={{ padding: '1.5rem' }}>Loading builder...</main>;
+    if(protectedRecord&&protectedRecord.id===characterId&&!errorText) return <EnrolledCharacterEditor key={characterId} record={protectedRecord} campaignId={assignedCampaign?.id??null} canManage={true}/>;
     if (errorText || !sheet) return <main style={{ padding: '1.5rem' }}>Error: {errorText ?? "Unknown error."}</main>
 
     return (
