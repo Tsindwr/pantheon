@@ -192,6 +192,7 @@ export function createCampaignLoomOperations({
         campaignId: string,
         onChange: () => void,
     ): () => void {
+        let active = true;
         const channel = client
             .channel(`campaign-loom:${campaignId}`)
             .on(
@@ -202,11 +203,14 @@ export function createCampaignLoomOperations({
                     table: "campaign_looms",
                     filter: `campaign_id=eq.${campaignId}`,
                 },
-                () => onChange(),
+                () => { if (active) onChange(); },
             )
             .subscribe();
 
         return () => {
+            if (!active) return;
+            // Silence queued notifications before asynchronous transport cleanup.
+            active = false;
             client.removeChannel(channel);
         };
     }

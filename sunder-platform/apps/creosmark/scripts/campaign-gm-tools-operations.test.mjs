@@ -539,6 +539,10 @@ test("Realtime subscriptions preserve filters and cleanup", () => {
     assert.equal(notifications, 1);
 
     unsubscribe();
+    mock.subscriptions[0].handler({});
+    unsubscribe();
+    assert.equal(notifications, 1, "queued events after disposal are ignored");
+    assert.equal(mock.calls.filter(call => call[0] === "removeChannel").length, 1);
 
     assert.ok(
         mock.calls.some(

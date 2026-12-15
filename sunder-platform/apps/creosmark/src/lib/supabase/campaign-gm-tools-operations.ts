@@ -112,6 +112,7 @@ export function createCampaignGmToolsOperations({
         campaignId: string,
         onChange: () => void,
     ): () => void {
+        let active = true;
         const channel = client
             .channel(`campaign-gm-tools:${campaignId}`)
             .on(
@@ -122,11 +123,14 @@ export function createCampaignGmToolsOperations({
                     table: "campaign_gm_tools",
                     filter: `campaign_id=eq.${campaignId}`,
                 },
-                () => onChange(),
+                () => { if (active) onChange(); },
             )
             .subscribe();
 
         return () => {
+            if (!active) return;
+            // Silence queued notifications before asynchronous transport cleanup.
+            active = false;
             client.removeChannel(channel);
         };
     }
