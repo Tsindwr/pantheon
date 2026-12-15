@@ -117,7 +117,12 @@ function saveUserInfo(user: any | null) {
 function clearUserInfo() {
     if (!isBrowser()) return;
 
-    window.localStorage.removeItem(USER_STORAGE_KEY);
+    try {
+        window.localStorage.removeItem(USER_STORAGE_KEY);
+    } catch {
+        // Storage restrictions must not prevent the sign-out callback.
+        console.warn("Unable to clear cached display identity.");
+    }
 }
 
 export function getCachedUserInfo(): CachedUserInfo | null {
@@ -132,7 +137,11 @@ export function getCachedUserInfo(): CachedUserInfo | null {
     }
 }
 
+// A late session read must never repopulate a previous account's display cache.
+let authRevision = 0;
+
 export async function getCurrentSession() {
+    const revision = authRevision;
     const shouldClearAuthHash = hasAuthReturnHash();
 
     const {
@@ -148,7 +157,7 @@ export async function getCurrentSession() {
         return null;
     }
 
-    if (session?.user) {
+    if (revision === authRevision && session?.user) {
         saveUserInfo(session.user);
     }
     if (shouldClearAuthHash) {
@@ -195,6 +204,7 @@ export function onAuthStateChange(
     callback: (user: any | null) => void,
 ) {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        authRevision++;
         const user = session?.user ?? null;
         if (user) {
             saveUserInfo(user);
@@ -233,4 +243,30 @@ export function getUserDisplayName() {
 
     if (userInfo.email) return userInfo.email;
     return null;
+}
+
+/** Display lifecycle only. Database authorization still belongs to the server. */
+export function observeCurrentUser(callback: (user: { id: string } | null) => void) {
+    let active = true;
+    let receivedEvent = false;
+    const unsubscribe = onAuthStateChange(user => {
+        if (!active) return;
+        receivedEvent = true;
+        callback(user?.id ? user : null);
+    });
+
+    void getCurrentUser().then(
+        user => {
+            if (active && !receivedEvent) callback(user?.id ? user : null);
+        },
+        () => {
+            if (active && !receivedEvent) callback(null);
+        },
+    );
+
+    return () => {
+        if (!active) return;
+        active = false;
+        unsubscribe();
+    };
 }

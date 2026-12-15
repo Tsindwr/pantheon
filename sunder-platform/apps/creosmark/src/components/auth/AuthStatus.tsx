@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
     getCachedUserInfo,
-    getCurrentUser,
-    onAuthStateChange,
+    observeCurrentUser,
     signInWithDiscord,
     signOut,
     type CachedUserInfo
@@ -29,28 +28,13 @@ export default function AuthStatus() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        let mounted = true;
-
         setCached(getCachedUserInfo());
-
-        getCurrentUser().then((nextUser) => {
-            if (!mounted) return;
-            setUser(nextUser);
-            setCached(getCachedUserInfo());
+        return observeCurrentUser(user => {
+            setUser(user);
+            const info = getCachedUserInfo();
+            setCached(user && info?.id === user.id ? info : null);
             setLoading(false);
         });
-
-        const unsubscribe = onAuthStateChange((nextUser) => {
-            if (!mounted) return;
-            setUser(nextUser);
-            setCached(getCachedUserInfo());
-            setLoading(false);
-        });
-
-        return () => {
-            mounted = false;
-            unsubscribe();
-        };
     }, []);
 
     const cachedMeta = cached?.user_metadata as Record<string, unknown> | undefined;

@@ -131,3 +131,63 @@ test("main CI check includes dependency and role regressions", () => {
     assert.match(packageJson.scripts.check, /scripts\/dependency-inventory\.test\.mjs/);
     assert.match(packageJson.scripts.check, /scripts\/user-role-boundary\.test\.mjs/);
 })
+function sessionFixture() {
+    const pending = Promise.withResolvers();
+    let listener, removals = 0;
+    const seen = [], cache = new Map();
+    const auth = {
+        getSession: () => pending.promise,
+        onAuthStateChange(fn) {
+            listener = fn;
+            return {data:{subscription:{unsubscribe(){removals++;}}}};
+        },
+    };
+    const source = readFileSync(new URL("../src/lib/auth.ts", import.meta.url), "utf8");
+    const api = {};
+    runInNewContext(ts.transpileModule(source, { compilerOptions: {
+        module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+    }}).outputText, {
+        exports:api, require:()=>({supabase:{auth}}),
+        window:{location:{hash:""}, localStorage:{
+            getItem:key=>cache.get(key),
+            setItem:(key,value)=>cache.set(key,value),
+            removeItem:key=>cache.delete(key),
+        }},
+    });
+    const dispose = api.observeCurrentUser(user=>seen.push(user?.id ?? null));
+    return {api, seen, dispose, removals:()=>removals,
+        event:id=>listener(id ? "SIGNED_IN":"SIGNED_OUT", id ? {user:{id}}:null),
+        finish:()=>pending.resolve({data:{session:{user:{id:"old"}}}}),
+        fail:()=>pending.reject(new Error("unavailable"))};
+}
+
+for (const identity of [null, "replacement"]) {
+    test("identity event wins over late bootstrap: " + identity, async () => {
+        const f = sessionFixture();
+        f.event("old");
+        f.event(identity);
+        f.finish();
+        await new Promise(resolve=>setImmediate(resolve));
+        assert.deepEqual(f.seen, ["old", identity]);
+        assert.equal(f.api.getCachedUserInfo()?.id ?? null, identity);
+    });
+}
+test("bootstrap failure signs out and disposal suppresses subsequent updates", async () => {
+    const f = sessionFixture();
+    f.fail();
+    await new Promise(resolve=>setImmediate(resolve));
+    f.dispose();
+    f.dispose();
+    f.event("late");
+    assert.equal(f.removals(), 1);
+    assert.deepEqual(f.seen, [null]);
+});
+test("bootstrap works without events and stops after disposal", async () => {
+    const active = sessionFixture(), disposed = sessionFixture();
+    disposed.dispose();
+    active.finish();
+    disposed.finish();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(active.seen, ["old"]);
+    assert.deepEqual(disposed.seen, []);
+});

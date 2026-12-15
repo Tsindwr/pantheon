@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { getCurrentSession, onAuthStateChange } from "../../lib/auth";
+import { observeCurrentUser } from "../../lib/auth";
 
 type AuthGateProps = {
     children: React.ReactNode;
@@ -7,36 +7,15 @@ type AuthGateProps = {
 };
 
 export default function AuthGate({ children, fallback }: AuthGateProps) {
-    const [loading, setLoading] = useState(true);
-    const [isSignedIn, setIsSignedIn] = useState(false);
+    const [userId, setUserId] = useState<string | null | undefined>(undefined);
+    const loading = userId === undefined;
+    const isSignedIn = Boolean(userId);
 
-    useEffect(() => {
-        let mounted = true;
-
-        async function checkSession() {
-            const session = await getCurrentSession();
-            if (!mounted) return;
-            setIsSignedIn(Boolean(session));
-            setLoading(false);
-        }
-
-        checkSession();
-
-        const unsubscribe = onAuthStateChange((user) => {
-            if (!mounted) return;
-            setIsSignedIn(Boolean(user));
-            setLoading(false);
-        });
-
-        return () => {
-            mounted = false;
-            unsubscribe();
-        };
-    }, []);
+    useEffect(() => observeCurrentUser(user => setUserId(user?.id ?? null)), []);
 
     if (loading) {
         return <main style={{ padding: "1.5rem" }}>Loading…</main>;
     }
 
-    return isSignedIn ? <>{children}</> : <>{fallback}</>;
+    return isSignedIn ? <React.Fragment key={userId}>{children}</React.Fragment> : <>{fallback}</>;
 }

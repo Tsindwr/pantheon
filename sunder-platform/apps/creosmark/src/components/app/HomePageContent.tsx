@@ -1,35 +1,17 @@
 import React, { useEffect, useState } from "react";
 import AppShell from "./AppShell";
-import { getCurrentSession, onAuthStateChange } from "../../lib/auth";
+import { observeCurrentUser } from "../../lib/auth";
 import SignInScreen from "../auth/SignInScreen";
 import LibraryHomeFromDb from "../library/LibraryHomeFromDb";
 import { routes } from "../../lib/routing.ts";
 import styles from "./HomePageContent.module.css";
 
 export default function HomePageContent() {
-    const [loading, setLoading] = useState(true);
-    const [isSignedIn, setIsSignedIn] = useState(false);
+    const [userId, setUserId] = useState<string | null | undefined>(undefined);
+    const loading = userId === undefined;
+    const isSignedIn = Boolean(userId);
 
-    useEffect(() => {
-        let mounted = true;
-
-        getCurrentSession().then((session) => {
-            if (!mounted) return;
-            setIsSignedIn(Boolean(session));
-            setLoading(false);
-        });
-
-        const unsubscribe = onAuthStateChange((user) => {
-            if (!mounted) return;
-            setIsSignedIn(Boolean(user));
-            setLoading(false);
-        });
-
-        return () => {
-            mounted = false;
-            unsubscribe();
-        };
-    }, []);
+    useEffect(() => observeCurrentUser(user => setUserId(user?.id ?? null)), []);
 
     return (
         <AppShell
@@ -44,7 +26,7 @@ export default function HomePageContent() {
                     Checking session
                 </div>
             ) : isSignedIn ? (
-                <LibraryHomeFromDb />
+                <LibraryHomeFromDb key={userId} />
             ) : (
                 <section style={{ display: "grid", gap: "1rem" }}>
                     <div
